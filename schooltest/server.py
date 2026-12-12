@@ -190,12 +190,17 @@ def make_handler(app):
                 ctype = "application/javascript"
             if full.endswith(".woff2"):
                 ctype = "font/woff2"
+            if full.endswith(".webmanifest"):
+                ctype = "application/manifest+json"
             if ctype.startswith("text/") or ctype == "application/javascript":
                 ctype += "; charset=utf-8"
             with open(full, "rb") as f:
                 data = f.read()
             cache = "public, max-age=86400" if "/katex/" in full.replace("\\", "/") else "no-cache"
-            self._send(200, data, ctype, [("Cache-Control", cache)])
+            hdrs = [("Cache-Control", cache)]
+            if full.endswith("sw.js"):
+                hdrs.append(("Service-Worker-Allowed", "/"))
+            self._send(200, data, ctype, hdrs)
 
         def _dispatch(self, method):
             url = urlparse(self.path)

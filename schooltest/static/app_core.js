@@ -72,7 +72,6 @@ var A = window.A = { routes: {}, me: null };
     if (A.isAdmin() && !A.me.settings.org_type && r.name !== "admin") { location.hash = "#/admin"; return; }
     drawSide(r.name);
     MAIN.innerHTML = "";
-    MAIN.appendChild(h("button", { class: "menu-btn", onclick: function () { SIDE.classList.toggle("open"); } }, "☰ " + t("Меню")));
     var fn = A.routes[r.name] || A.routes.tests;
     var box = h("div");
     if (A.isArchiveYear() && ["classes", "runs", "psy", "student", "psyres"].indexOf(r.name) >= 0)
@@ -94,6 +93,73 @@ var A = window.A = { routes: {}, me: null };
   A.render = render;
   A.errorBox = function (e) { return h("div", { class: "warnbox" }, (e && e.message) || String(e)); };
 
+  /* ---------- тема (светлая / тёмная / как в системе) ---------- */
+  function themePref() { try { return localStorage.getItem("st-theme") || "auto"; } catch (e) { return "auto"; } }
+  function applyTheme(v) {
+    try { if (v === "auto") localStorage.removeItem("st-theme"); else localStorage.setItem("st-theme", v); } catch (e) {}
+    if (v === "light" || v === "dark") document.documentElement.setAttribute("data-theme", v);
+    else document.documentElement.removeAttribute("data-theme");
+  }
+  function themeSwitch() {
+    var box = h("div", { class: "themesw", role: "group", "aria-label": t("Оформление") });
+    function mk(v, label, icon) {
+      var b = h("button", { type: "button", class: themePref() === v ? "on" : null, onclick: function () {
+        applyTheme(v);
+        Array.prototype.forEach.call(box.children, function (x) { x.classList.remove("on"); });
+        b.classList.add("on");
+      } }, window.ICO ? ICO.ico(icon, "mr") : "", label);
+      b.setAttribute("data-ico", icon);
+      return b;
+    }
+    box.appendChild(mk("auto", t("Авто"), "circle-half-stroke"));
+    box.appendChild(mk("light", t("Светлая"), "sun"));
+    box.appendChild(mk("dark", t("Тёмная"), "moon"));
+    return box;
+  }
+
+  /* ---------- нижняя панель вкладок (телефон) ---------- */
+  var TABS = [["tests", "Тесты", "clipboard-question"], ["runs", "Проведение", "play"], ["surveys", "Анкеты", "square-poll-vertical"], ["classes", null, "school"]];
+  function moreSheet(nav, tabNames) {
+    var body = h("div", { class: "more-sheet" });
+    Array.prototype.forEach.call(nav.children, function (el) {
+      if (el.className === "grp") body.appendChild(h("div", { class: "mg" }, el.textContent));
+      else if (el.tagName === "A") {
+        var a = h("a", { class: "mi", href: el.getAttribute("href") }, el.textContent);
+        var ic = el.querySelector(".ic");
+        if (ic) a.insertBefore(ic.cloneNode(true), a.firstChild);
+        a.setAttribute("data-ico", "x");
+        body.appendChild(a);
+      }
+    });
+    body.appendChild(h("div", { class: "mg" }, t("Оформление")));
+    body.appendChild(themeSwitch());
+    var close = null;
+    body.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest("a.mi");
+      if (a) { var bg = document.querySelector(".modal-bg"); if (bg) { var bt = bg.querySelector(".acts button"); if (bt) bt.click(); } }
+    });
+    ST.modal(h("span", null, A.me.user.full_name || A.me.user.login), body, [
+      { text: t("Выйти"), value: "out" }, { text: t("Закрыть"), cls: "pri", value: null }]).then(function (v) { if (v === "out") logout(); });
+  }
+  function drawTabbar(cur, nav) {
+    var old = document.querySelector(".tabbar"); if (old) old.remove();
+    var bar = h("nav", { class: "tabbar", "aria-label": t("Основная навигация") });
+    var names = [];
+    TABS.forEach(function (x) {
+      var label = x[1] ? t(x[1]) : A.N("classes");
+      var on = cur === x[0] || (x[0] === "tests" && cur === "test") || (x[0] === "runs" && (cur === "run" || cur === "attempt")) || (x[0] === "classes" && cur === "student");
+      names.push(x[0]);
+      var a = h("a", { href: "#/" + x[0], class: on ? "on" : null }, window.ICO ? ICO.ico(x[2]) : "", h("span", { class: "lb" }, label));
+      a.setAttribute("data-ico", x[2]);
+      bar.appendChild(a);
+    });
+    var more = h("button", { type: "button", class: names.indexOf(cur) < 0 && ["test", "run", "attempt", "student"].indexOf(cur) < 0 ? "on-more" : null,
+      onclick: function () { moreSheet(nav, names); } }, window.ICO ? ICO.ico("ellipsis") : "", h("span", { class: "lb" }, t("Ещё")));
+    more.setAttribute("data-ico", "ellipsis");
+    bar.appendChild(more);
+    document.body.appendChild(bar);
+  }
+
   function drawSide(cur) {
     var nav = h("nav", { class: "nav" });
     function link(name, text, hash) {
@@ -106,6 +172,7 @@ var A = window.A = { routes: {}, me: null };
     link("runs", t("Проведение и результаты"));
     link("surveys", t("Анкеты"));
     link("classes", A.N("classes"));
+    if (A.isAdmin()) link("leavers", t("Архив выбывших"));
     if (A.isPsy() && A.isSchool()) {
       nav.appendChild(h("div", { class: "grp" }, t("Психологическая служба")));
       link("psy", t("Психодиагностика"));
@@ -145,7 +212,8 @@ var A = window.A = { routes: {}, me: null };
       h("div", null, A.me.user.full_name || A.me.user.login),
       h("div", null, h("a", { href: "#/password" }, t("Сменить пароль")), " · ",
         h("a", { href: "#", onclick: function (e) { e.preventDefault(); logout(); } }, t("Выйти"))),
-      h("div", { style: { marginTop: "6px" } }, lang)));
+      h("div", { style: { marginTop: "6px" } }, lang), themeSwitch()));
+    drawTabbar(cur, nav);
   }
 
   /* ---------------- вход ---------------- */
@@ -153,6 +221,7 @@ var A = window.A = { routes: {}, me: null };
     api("POST", "/api/logout", {}).then(function () { A.me = null; showLogin(); });
   }
   function showLogin(msg) {
+    var tb = document.querySelector(".tabbar"); if (tb) tb.remove();
     var app = document.getElementById("app");
     var l = h("input", { type: "text", autocomplete: "username", "aria-label": t("Логин") });
     var p = h("input", { type: "password", autocomplete: "current-password", "aria-label": t("Пароль") });
@@ -422,5 +491,8 @@ var A = window.A = { routes: {}, me: null };
     return wrap;
   };
 
+  try {
+    if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("/sw.js").catch(function () {});
+  } catch (e) {}
   boot();
 })();

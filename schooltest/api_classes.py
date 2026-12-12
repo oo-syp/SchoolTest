@@ -4,6 +4,7 @@ import csv
 import io
 import json
 import re
+import time
 
 from . import xls as XLS, xlsx as XLSX
 from .web import router, ApiError, db, need, need_admin, pick, b64data, fio
@@ -96,6 +97,52 @@ def _norm(s):
     return re.sub(r"\s+", " ", str(s or "").replace("ё", "е").replace("Ё", "Е")).strip().lower()
 
 
+# ------------------------------------------------------------------ выбывшие ученики и архив оценок (1.6)
+def _grades_of(person_id, sid):
+    """Все оценки ученика (по всем его копиям в разных годах), только законченные тесты."""
+    rows = db().q("SELECT a.id, a.num, a.percent, a.score, a.max_score, a.mark, a.manual_mark, a.pending_manual, a.paper, a.finished_at, "
+                  "r.title, r.created_at AS run_at, r.id AS run_id, c.name AS class_name, y.name AS year_name "
+                  "FROM attempts a JOIN runs r ON r.id=a.run_id JOIN students st ON st.id=a.student_id "
+                  "LEFT JOIN classes c ON c.id=st.class_id LEFT JOIN years y ON y.id=c.year_id "
+                  "WHERE (st.person_id=? OR st.id=?) AND a.status='finished' AND r.kind='test' ORDER BY r.created_at, a.num",
+                  (person_id or sid, sid))
+    out = []
+    for a in rows:
+        out.append({"date": time.strftime("%Y-%m-%d", time.localtime(a["run_at"])), "test": a["title"], "class": a["class_name"] or "",
+                    "year": a["year_name"] or "", "num": a["num"], "paper": bool(a["paper"]),
+                    "percent": a["percent"], "score": a["score"], "max": a["max_score"],
+                    "mark": a["manual_mark"] or a["mark"] or ("на проверке" if a["pending_manual"] else "")})
+    return out
+
+
+def snapshot_leaver(sid):
+    """Сохранить (или обновить) в архиве оценки выбывшего ученика."""
+    s = db().one("SELECT s.*, c.name AS class_name, c.year_id, y.name AS year_name FROM students s "
+                 "LEFT JOIN classes c ON c.id=s.class_id LEFT JOIN years y ON y.id=c.year_id WHERE s.id=?", (int(sid),))
+    if not s:
+        return
+    row = {"student_id": s["id"], "person_id": s["person_id"] or s["id"], "fio": fio(s), "class_name": s["class_name"] or "",
+           "year_id": s["year_id"], "year_name": s["year_name"] or "", "left_date": s["left_date"] or "",
+           "reason": s["left_reason"] or "", "grades": json.dumps(_grades_of(s["person_id"], s["id"]), ensure_ascii=False)}
+    db().ex("INSERT OR REPLACE INTO leaver_archive(student_id,person_id,fio,class_name,year_id,year_name,left_date,reason,grades) "
+            "VALUES(:student_id,:person_id,:fio,:class_name,:year_id,:year_name,:left_date,:reason,:grades)", row)
+
+
+def mark_left(sid, reason="", date=None):
+    """Ученик выбыл: скрывается из списков, но его оценки сохраняются в архиве и остаются в результатах прошедших тестов."""
+    s = db().one("SELECT * FROM students WHERE id=?", (int(sid),))
+    if not s:
+        return
+    db().ex("UPDATE students SET active=0, left_date=COALESCE(NULLIF(left_date,''),?), left_reason=COALESCE(NULLIF(?,''),left_reason,'') WHERE id=?",
+            (date or time.strftime("%Y-%m-%d"), reason or "", int(sid)))
+    snapshot_leaver(sid)
+
+
+def restore_student(sid):
+    db().ex("UPDATE students SET active=1, left_date=NULL, left_reason='' WHERE id=?", (int(sid),))
+    db().ex("DELETE FROM leaver_archive WHERE student_id=?", (int(sid),))
+
+
 def upsert_student(cid, last, first, middle="", sg_id=None):
     """Добавить ученика, если такого (по ФИО или по номеру в SchoolGrade) ещё нет. Возвращает (id, created).
     Поиск — только среди классов того же учебного года: в прошлых годах остаются копии с историей."""
@@ -108,12 +155,14 @@ def upsert_student(cid, last, first, middle="", sg_id=None):
         if r:
             db().ex("UPDATE students SET class_id=?, last_name=?, first_name=?, middle_name=?, active=1 WHERE id=?",
                     (cid, last, first, middle, r["id"]))
+            restore_student(r["id"])
             return r["id"], False
     key = _norm(" ".join([last, first]))
     for r in db().q("SELECT id, last_name, first_name, middle_name, sg_id FROM students WHERE class_id=?", (cid,)):
         if _norm(r["last_name"] + " " + r["first_name"]) == key and \
                 (not middle or not r["middle_name"] or _norm(r["middle_name"]) == _norm(middle)):
             upd = {"active": 1}
+            restore_student(r["id"])
             if middle and not r["middle_name"]:
                 upd["middle_name"] = middle
             if sg_id and not r["sg_id"]:
@@ -140,8 +189,17 @@ def api_student_add(req, cid):
 @router.route("PUT", "/api/students/:sid")
 def api_student_put(req, sid):
     need_admin(req)
-    d = pick(req.json(), ["last_name", "first_name", "middle_name", "class_id", "active"])
+    j = req.json()
+    d = pick(j, ["last_name", "first_name", "middle_name", "class_id", "active"])
+    left = "active" in d and not int(d["active"] or 0)
+    back = "active" in d and int(d["active"] or 0)
+    d.pop("active", None)
     db().update("students", int(sid), d)
+    if left:
+        mark_left(sid, (j.get("reason") or "").strip(), j.get("date") or None)
+        db().audit(req.user, req.ip, "student_left", {"id": int(sid)})
+    elif back:
+        restore_student(sid)
     return {"ok": True}
 
 
@@ -149,7 +207,7 @@ def api_student_put(req, sid):
 def api_student_del(req, sid):
     need_admin(req)
     if db().val("SELECT COUNT(*) FROM attempts WHERE student_id=?", (int(sid),)):
-        db().ex("UPDATE students SET active=0 WHERE id=?", (int(sid),))
+        mark_left(sid, "удалён из списка класса")
         return {"archived": True}
     db().ex("DELETE FROM students WHERE id=?", (int(sid),))
     return {"deleted": True}
@@ -316,7 +374,7 @@ def apply_schoolgrade_classes(payload, deactivate_missing=True):
             if deactivate_missing:
                 for r in db().q("SELECT id FROM students WHERE class_id=? AND active=1 AND sg_id IS NOT NULL", (cid,)):
                     if r["id"] not in seen:
-                        db().ex("UPDATE students SET active=0 WHERE id=?", (r["id"],))
+                        mark_left(r["id"], "нет в списке SchoolGrade")
                         st["deactivated"] += 1
     return st
 
@@ -332,3 +390,48 @@ def api_import_sg_file(req):
     st = apply_schoolgrade_classes(payload)
     db().audit(req.user, req.ip, "sg_file_import", st)
     return st
+
+
+# ------------------------------------------------------------------ архив оценок выбывших учеников (1.6)
+def _fmt_d(d):
+    p = (d or "").split("-")
+    return "%s.%s.%s" % (p[2], p[1], p[0]) if len(p) == 3 else (d or "")
+
+
+def _num_s(v):
+    if v is None:
+        return ""
+    v = round(float(v), 2)
+    return str(int(v)) if v == int(v) else str(v).replace(".", ",")
+
+
+@router.route("GET", "/api/archive/leavers")
+def api_archive_leavers(req):
+    """Архив оценок выбывших учеников: сохранённые оценки по каждому тесту. ?year_id=, ?class= (часть названия), ?format=xlsx"""
+    need_admin(req)
+    year = year_arg(req)
+    for r in db().q("SELECT s.id FROM students s JOIN classes c ON c.id=s.class_id WHERE s.active=0 AND c.year_id=?", (year,)):
+        snapshot_leaver(r["id"])          # оценки могли добавиться после выбытия (или пересохраняем снимок)
+    rows = db().q("SELECT * FROM leaver_archive WHERE year_id=? ORDER BY class_name, fio", (year,))
+    flt = (req.arg("class") or "").strip().lower()
+    out, table = [], []
+    n = 0
+    for r in rows:
+        if flt and flt not in (r["class_name"] or "").lower():
+            continue
+        g = json.loads(r["grades"] or "[]")
+        marks = [int(x["mark"]) for x in g if str(x["mark"]).isdigit()]
+        out.append({"student_id": r["student_id"], "fio": r["fio"], "class_name": r["class_name"], "left_date": r["left_date"],
+                    "reason": r["reason"], "tests": len(g), "avg": round(sum(marks) / float(len(marks)), 2) if marks else None, "grades": g})
+        for x in g or [None]:
+            n += 1
+            table.append([n, r["fio"], r["class_name"], _fmt_d(r["left_date"]), r["reason"]] + (
+                [_fmt_d(x["date"]), x["test"], "" if x["paper"] or x["percent"] is None else _num_s(x["percent"]) + " %", x["mark"]] if x else ["", "нет оценок", "", ""]))
+    if req.arg("format") == "xlsx":
+        from .web import FileResponse, XLSX_CT
+        y = db().val("SELECT name FROM years WHERE id=?", (year,)) or ""
+        rep = {"name": "Архив", "title": "Архив оценок выбывших учеников", "subtitle": "Учебный год %s" % y,
+               "headers": ["№", "Ученик", "Класс", "Дата выбытия", "Причина", "Дата теста", "Тест", "Процент", "Отметка"],
+               "widths": [5, 30, 10, 13, 24, 12, 40, 10, 10], "rows": table}
+        return FileResponse(XLSX.build([rep]), "Архив_выбывших_%s.xlsx" % y.replace("/", "-"), XLSX_CT)
+    return {"year_id": year, "leavers": out}

@@ -34,7 +34,8 @@
   });
 
   function showClass(box, C, admin) {
-    return api("GET", "/api/classes/" + C.id + "/students").then(function (st) {
+    return api("GET", "/api/classes/" + C.id + "/students" + (admin ? "?all=1" : "")).then(function (all) {
+      var st = all.filter(function (x) { return x.active; }), gone = all.filter(function (x) { return !x.active; });
       var acts = [];
       if (admin) {
         acts.push(h("button", { class: "sm", onclick: function () { addStudent(C); } }, "＋ " + A.N("add_student")));
@@ -54,12 +55,54 @@
         return h("tr", null, h("td", { class: "num" }, String(i + 1)), h("td", null, s.name, s.sg_id ? h("span", { class: "muted small" }, " · SchoolGrade") : null),
           h("td", { class: "acts" }, h("a", { class: "btn sm", href: "#/student/" + s.id }, t("История")),
             admin ? h("button", { class: "sm", onclick: function () { editStudent(s); } }, t("Изменить")) : null,
+            admin ? h("button", { class: "sm", title: t("Ученик выбыл: оценки сохранятся в архиве"), onclick: function () { leaveStudent(s); } }, t("Выбыл(а)")) : null,
             admin ? h("button", { class: "sm ghost danger", title: t("Удалить"), onclick: function () {
               ST.confirm(t("Удалить?"), s.name, t("Удалить"), true).then(function (ok) { if (ok) api("DELETE", "/api/students/" + s.id).then(A.render).catch(A.err); });
             } }, "✕") : null));
       }), { empty: t("Список пуст") }));
+      if (gone.length) {
+        box.appendChild(h("h3", null, t("Выбывшие ученики")));
+        box.appendChild(h("p", { class: "muted small", style: { marginTop: 0 } }, t("Оценки выбывших сохраняются в архиве и остаются в результатах прошедших тестов.")));
+        box.appendChild(A.table([t("Фамилия, имя, отчество"), t("Выбыл(а)"), t("Причина"), ""], gone.map(function (s) {
+          return h("tr", { class: "left-row" }, h("td", null, s.name), h("td", null, s.left_date ? s.left_date.split("-").reverse().join(".") : ""), h("td", null, s.left_reason || ""),
+            h("td", { class: "acts" }, h("a", { class: "btn sm", href: "#/student/" + s.id }, t("История")),
+              h("button", { class: "sm", onclick: function () { api("PUT", "/api/students/" + s.id, { active: 1 }).then(function () { ST.toast(t("Ученик возвращён в список")); A.render(); }).catch(A.err); } }, t("Вернуть"))));
+        }), { empty: "" }));
+      }
     });
   }
+  function leaveStudent(s) {
+    var d = h("input", { type: "date" }); d.value = new Date().toISOString().slice(0, 10);
+    var why = h("input", { type: "text", placeholder: t("например: переведён в другую школу") });
+    ST.modal(t("Ученик выбыл") + ": " + s.name, h("div", null, h("p", { class: "muted", style: { marginTop: 0 } },
+      t("Ученик исчезнет из списка класса и из новых тестов, а все его оценки сохранятся в архиве выбывших.")),
+      h("div", { class: "form" }, A.field(t("Дата выбытия"), d), A.field(t("Причина"), why))),
+      [{ text: t("Отмена"), value: null }, { text: t("В архив"), value: 1, cls: "pri" }]).then(function (v) {
+      if (v) api("PUT", "/api/students/" + s.id, { active: 0, date: d.value, reason: why.value.trim() }).then(function () { ST.toast(t("Оценки сохранены в архиве выбывших")); A.render(); }).catch(A.err);
+    });
+  }
+
+  /* ---------------- архив оценок выбывших ---------------- */
+  A.route("leavers", function (box) {
+    A.head(box, t("Архив оценок выбывших"), t("Оценки учеников, выбывших из школы, остаются здесь после их исключения из списков"),
+      [h("button", { onclick: function () { ST.download(A.yearQ("/api/archive/leavers") + "&format=xlsx"); } }, "⬇ Excel")]);
+    return api("GET", A.yearQ("/api/archive/leavers")).then(function (r) {
+      if (!r.leavers.length) { box.appendChild(h("div", { class: "empty" }, t("Выбывших учеников в этом учебном году нет"))); return; }
+      r.leavers.forEach(function (L) {
+        var det = h("div", { class: "hidden", style: { marginTop: "6px" } });
+        det.appendChild(L.grades.length ? A.table([t("Дата"), t("Тест"), t("Процент"), t("Отметка")], L.grades.map(function (g) {
+          return h("tr", null, h("td", null, g.date.split("-").reverse().join(".")), h("td", null, g.test),
+            h("td", null, g.paper || g.percent == null ? "" : String(Math.round(g.percent * 10) / 10).replace(".", ",") + " %"), h("td", null, String(g.mark || "")));
+        })) : h("div", { class: "muted" }, t("Оценок нет")));
+        var btn = h("button", { class: "sm", onclick: function () { det.classList.toggle("hidden"); } }, t("Оценки") + " (" + L.tests + ")");
+        box.appendChild(h("div", { class: "card" }, h("div", { class: "bar" }, h("b", null, L.fio), h("span", { class: "muted" }, L.class_name),
+          h("span", { class: "muted" }, L.left_date ? t("выбыл(а)") + " " + L.left_date.split("-").reverse().join(".") : ""),
+          L.reason ? h("span", { class: "pill" }, L.reason) : null,
+          L.avg != null ? h("span", { class: "pill ok" }, t("средняя отметка") + " " + String(L.avg).replace(".", ",")) : null,
+          h("div", { class: "sp" }), btn), det));
+      });
+    });
+  });
   function addClass() {
     A.prompt(A.N("new_class"), t("Название, например 7«А»"), "", t("Создать")).then(function (v) {
       if (v) api("POST", "/api/classes", { name: v, year_id: A.yearId() }).then(function (r) { A.go("#/classes?c=" + r.id); }).catch(A.err);
@@ -455,6 +498,7 @@
       h("p", null, t("Актуальная версия программы публикуется на GitHub:"), " ",
         h("a", { href: ab.releases.SchoolTest, target: "_blank", rel: "noopener" }, ab.releases.SchoolTest)),
       upd,
+      h("p", { class: "muted small" }, t("Значки интерфейса — Font Awesome Free 6 (fontawesome.com), лицензия CC BY 4.0.")),
       h("p", null, t("Электронный журнал SchoolGrade (связь с SchoolTest: списки классов и отметки):"), " ",
         h("a", { href: ab.releases.SchoolGrade, target: "_blank", rel: "noopener" }, ab.releases.SchoolGrade)),
       h("p", { class: "muted small" }, t("Формулы отображаются библиотекой KaTeX (лицензия MIT)."))));

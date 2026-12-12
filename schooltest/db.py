@@ -6,7 +6,7 @@ import sqlite3
 import threading
 import time
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -258,6 +258,20 @@ CREATE TABLE IF NOT EXISTS surveys (
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 1.6: архив оценок выбывших учеников (снимок на момент выбытия; обновляется, пока есть сами результаты)
+CREATE TABLE IF NOT EXISTS leaver_archive (
+    student_id INTEGER PRIMARY KEY,
+    person_id INTEGER,
+    fio TEXT NOT NULL DEFAULT '',
+    class_name TEXT NOT NULL DEFAULT '',
+    year_id INTEGER,
+    year_name TEXT NOT NULL DEFAULT '',
+    left_date TEXT NOT NULL DEFAULT '',
+    reason TEXT NOT NULL DEFAULT '',
+    grades TEXT NOT NULL DEFAULT '[]',
+    saved_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS survey_questions (
     id INTEGER PRIMARY KEY,
     survey_id INTEGER NOT NULL REFERENCES surveys(id) ON DELETE CASCADE,
@@ -328,7 +342,9 @@ class Database(object):
                ("attempts", "cheat_flags", "TEXT NOT NULL DEFAULT '[]'"),
                ("attempts", "cheat_status", "TEXT NOT NULL DEFAULT 'ok'"),
                ("users", "roles", "TEXT NOT NULL DEFAULT ''"),
-               ("answers", "rubric", "TEXT")]   # 1.5: дополнительные роли через запятую  # ok | suspect | blocked
+               ("answers", "rubric", "TEXT"),
+               ("students", "left_date", "TEXT"),                  # 1.6: дата выбытия
+               ("students", "left_reason", "TEXT NOT NULL DEFAULT ''")]   # 1.5: дополнительные роли через запятую  # ok | suspect | blocked
         for table, col, decl in add:
             if col not in self._cols(table):
                 self.conn.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, col, decl))

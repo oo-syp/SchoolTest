@@ -92,7 +92,7 @@ def api_run_monitor(req, rid):
     r = get_run(rid, req)
     snap = A.snapshot_for(r["id"])
     st = snap["test"]["settings"]
-    studs = db().q("SELECT * FROM students WHERE class_id=? AND active=1 ORDER BY last_name, first_name", (r["class_id"],))
+    studs = db().q("SELECT * FROM students WHERE class_id=? AND (active=1 OR id IN (SELECT student_id FROM attempts WHERE run_id=?)) ORDER BY last_name, first_name", (r["class_id"], r["id"]))
     att = {}
     for a in db().q("SELECT * FROM attempts WHERE run_id=? ORDER BY num", (r["id"],)):
         att[a["student_id"]] = a        # последняя попытка
@@ -100,7 +100,7 @@ def api_run_monitor(req, rid):
     rows = []
     for s in studs:
         a = att.get(s["id"])
-        row = {"student_id": s["id"], "name": fio(s), "status": "absent"}
+        row = {"student_id": s["id"], "name": fio(s) + (" (выбыл)" if not s["active"] else ""), "left": not s["active"], "status": "absent"}
         if a:
             plan = json.loads(a["plan"] or "[]")
             answered = db().val("SELECT COUNT(*) FROM answers WHERE attempt_id=? AND response IS NOT NULL AND response<>'null'",
@@ -330,7 +330,7 @@ def results_report(r):
     snap = A.snapshot_for(r["id"])
     st = snap["test"]["settings"]
     cls = db().val("SELECT name FROM classes WHERE id=?", (r["class_id"],)) or ""
-    studs = db().q("SELECT * FROM students WHERE class_id=? AND active=1 ORDER BY last_name, first_name", (r["class_id"],))
+    studs = db().q("SELECT * FROM students WHERE class_id=? AND (active=1 OR id IN (SELECT student_id FROM attempts WHERE run_id=?)) ORDER BY last_name, first_name", (r["class_id"], r["id"]))
     att = {}
     for a in db().q("SELECT * FROM attempts WHERE run_id=? AND status IN ('finished','active') ORDER BY num", (r["id"],)):
         att[a["student_id"]] = a
@@ -338,7 +338,7 @@ def results_report(r):
     for i, s in enumerate(studs, 1):
         a = att.get(s["id"])
         if not a:
-            rows.append([i, fio(s), "", "", "", "не проходил(а)", "", ""])
+            rows.append([i, fio(s) + (" (выбыл)" if not s["active"] else ""), "", "", "", "не проходил(а)", "", ""])
             continue
         mark = a["manual_mark"] or a["mark"]
         if a["pending_manual"] and not a["manual_mark"]:
@@ -348,7 +348,7 @@ def results_report(r):
         if mark and str(mark).isdigit():
             marks.append(int(mark))
         score = "" if a["paper"] else ("%s из %s" % (_num(a["score"]), _num(a["max_score"])) if a["max_score"] is not None else "")
-        rows.append([i, fio(s), score, "" if a["paper"] or a["percent"] is None else "%s %%" % _num(a["percent"]),
+        rows.append([i, fio(s) + (" (выбыл)" if not s["active"] else ""), score, "" if a["paper"] or a["percent"] is None else "%s %%" % _num(a["percent"]),
                      mark or "", _fmt_time(a) if not a["paper"] else "на бумаге",
                      a["focus_lost"] or "" if not a["paper"] else "", a["variant"] if (st.get("variants") or 1) > 1 else ""])
     if marks:

@@ -82,7 +82,7 @@
           t("— Корневая папка —") + " (" + (rootCount || 0) + ")"));
         function node(n, depth) {
           side.appendChild(h("div", { class: "fnode" + (curFolder === n.id ? " on" : ""), style: { paddingLeft: (depth * 14 + 8) + "px" },
-            onclick: function () { curFolder = n.id; drawSide(); draw(); } }, "\uD83D\uDCC1 " + n.name + " (" + n.count + ")"));
+            onclick: function () { curFolder = n.id; drawSide(); draw(); } }, ICO.ico("folder", "mr"), n.name + " (" + n.count + ")"));
           (n.children || []).forEach(function (c) { node(c, depth + 1); });
         }
         folderTree.forEach(function (n) { node(n, 0); });
@@ -122,7 +122,7 @@
             h("div", { class: "meta" }, ST.tf("Вопросов: {0}", x.questions), " · ", ST.tf("проведено: {0}", x.runs),
               x.settings.time_limit ? " · " + ST.tf("{0} мин", x.settings.time_limit) : "",
               scale.mode === "norms" ? " · " + t("по нормам") : ""),
-            !x.mine ? h("div", { class: "meta" }, "\uD83D\uDC64 " + x.owner, x.shared ? " · " + t("общий") : "") :
+            !x.mine ? h("div", { class: "meta" }, ICO.ico("user", "mr"), x.owner, x.shared ? " · " + t("общий") : "") :
               (x.shared ? h("div", { class: "meta" }, t("Доступен другим учителям")) : null),
             h("div", { class: "acts" },
               h("button", { class: "sm pri", disabled: !x.questions || null, onclick: function () { A.startRun(x.id); } }, "\u25B6 " + t("Провести")),
@@ -136,7 +136,7 @@
                     return api("GET", "/api/folders?kind=test");
                   }).then(function (ft) { folderTree = ft.tree; rootCount = ft.root_count; drawSide(); draw(); }).catch(A.err);
                 });
-              } }, "\uD83D\uDCC1 " + t("В папку")))));
+              } }, ICO.ico("folder", "mr"), t("В папку")))));
         });
         list.appendChild(grid);
       }
@@ -200,7 +200,7 @@
       grid.appendChild(h("button", { type: "button", onclick: function () { res = o[0]; close.click(); } }, h("b", null, o[1]), h("small", null, o[2])));
     });
     body.appendChild(grid);
-    body.appendChild(h("p", { class: "muted small" }, t("Импорт из MyTestX, «Ассистент II» и Moodle появится в следующей версии (из MyTestX — через экспорт в XML).")));
+    body.appendChild(h("p", { class: "muted small" }, t("Импорт из «Ассистент II» и Moodle появится в следующей версии.")));
     var close;
     var p = ST.modal(testId ? t("Добавить вопросы из файла") : t("Импорт теста"), body, [{ text: t("Отмена"), value: null }]);
     close = document.querySelector(".modal .acts button");
