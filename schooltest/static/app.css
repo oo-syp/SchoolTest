@@ -205,3 +205,7 @@ h1 .ic,h2 .ic,h3 .ic{margin-right:8px;opacity:.85}
 button .ic.mr:last-child,.btn .ic.mr:last-child{margin-right:0}
 tr.left-row td{color:#7d8a8d;background:#f1f3f3}
 td.acts button,td.acts .btn{margin-left:4px}
+
+/* 1.7: элементы современного оформления скрыты в классическом виде (ios.css отключён) */
+.tabbar,.sheet-more,.themesw{display:none}
+.apr-seg{display:flex;flex-wrap:wrap;gap:8px}

@@ -4,36 +4,36 @@
    Без :has()/color-mix(), чтобы работало в Chrome 109 (Windows 7). */
 :root{
   color-scheme:light;
-  --ink:#1c1c1e; --muted:#6c6c70; --line:#d9d9de; --line2:#e8e8ed; --bg:#f2f2f7; --card:#fff; --field:#fff;
-  --fill:rgba(120,120,128,.12); --fill2:#f5f5f8; --hover:rgba(0,122,255,.07);
-  --brand:#0a5bd1; --brand2:#007aff; --accent:#007aff; --accent-press:#0062cc; --on-accent:#fff;
+  --ink:#1c1c1e; --muted:#6c6c70; --line:#d9d9de; --line2:#e8e8ed; --bg:#f3f3f5; --card:#fff; --field:#fff;
+  --fill:rgba(120,120,128,.12); --fill2:#f5f5f8; --hover:rgba(47,111,219,.07);
+  --brand:#1f55b8; --brand2:#2f6fdb; --accent:#2f6fdb; --accent-press:#2459b3; --on-accent:#fff;
   --hi:#ffd60a; --hi-soft:#fff6d6; --ok:#248a3d; --ok-soft:#dff5e5; --warn:#a05a00; --warn-soft:#fff0d1; --bad:#d70015; --bad-soft:#ffe3e0;
-  --sel:#e5f1ff; --radius:12px; --r-sm:10px; --tabbar-h:64px;
-  --glass:rgba(255,255,255,.72); --glass-strong:rgba(255,255,255,.9); --glass-edge:rgba(255,255,255,.65); --glass-line:rgba(60,60,67,.14);
-  --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.06); --shadow-lg:0 10px 40px rgba(0,0,0,.22);
+  --sel:#e5f1ff; --radius:10px; --r-sm:8px; --tabbar-h:64px;
+  --glass:rgba(255,255,255,.95); --glass-strong:rgba(255,255,255,.98); --glass-edge:rgba(60,60,67,.10); --glass-line:rgba(60,60,67,.14);
+  --shadow:0 1px 2px rgba(0,0,0,.05); --shadow-lg:0 6px 24px rgba(0,0,0,.14);
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
     color-scheme:dark;
-    --ink:#f2f2f7; --muted:#9a9aa0; --line:#38383a; --line2:#2c2c2e; --bg:#000; --card:#1c1c1e; --field:#2c2c2e;
-    --fill:rgba(120,120,128,.28); --fill2:#2c2c2e; --hover:rgba(10,132,255,.16);
-    --brand:#5eacff; --brand2:#0a84ff; --accent:#0a84ff; --accent-press:#409cff;
+    --ink:#f2f2f7; --muted:#9a9aa0; --line:#38383a; --line2:#2c2c2e; --bg:#141416; --card:#1e1e21; --field:#2a2a2d;
+    --fill:rgba(120,120,128,.28); --fill2:#2c2c2e; --hover:rgba(77,143,232,.16);
+    --brand:#8fb8f2; --brand2:#4d8fe8; --accent:#4d8fe8; --accent-press:#6aa3ee;
     --hi:#ffd60a; --hi-soft:#4a4419; --ok:#30d158; --ok-soft:#1d3f2a; --warn:#ffb340; --warn-soft:#4d3520; --bad:#ff6961; --bad-soft:#512826;
     --sel:#1b3556;
-    --glass:rgba(44,44,46,.72); --glass-strong:rgba(36,36,38,.92); --glass-edge:rgba(255,255,255,.14); --glass-line:rgba(255,255,255,.12);
-    --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.35); --shadow-lg:0 10px 40px rgba(0,0,0,.6);
+    --glass:rgba(34,34,37,.96); --glass-strong:rgba(34,34,37,.98); --glass-edge:rgba(255,255,255,.08); --glass-line:rgba(255,255,255,.12);
+    --shadow:0 1px 2px rgba(0,0,0,.4); --shadow-lg:0 6px 24px rgba(0,0,0,.5);
   }
 }
 :root[data-theme="dark"]{
   color-scheme:dark;
-  --ink:#f2f2f7; --muted:#9a9aa0; --line:#38383a; --line2:#2c2c2e; --bg:#000; --card:#1c1c1e; --field:#2c2c2e;
-  --fill:rgba(120,120,128,.28); --fill2:#2c2c2e; --hover:rgba(10,132,255,.16);
-  --brand:#5eacff; --brand2:#0a84ff; --accent:#0a84ff; --accent-press:#409cff;
+  --ink:#f2f2f7; --muted:#9a9aa0; --line:#38383a; --line2:#2c2c2e; --bg:#141416; --card:#1e1e21; --field:#2a2a2d;
+  --fill:rgba(120,120,128,.28); --fill2:#2c2c2e; --hover:rgba(77,143,232,.16);
+  --brand:#8fb8f2; --brand2:#4d8fe8; --accent:#4d8fe8; --accent-press:#6aa3ee;
   --hi:#ffd60a; --hi-soft:#4a4419; --ok:#30d158; --ok-soft:#1d3f2a; --warn:#ffb340; --warn-soft:#4d3520; --bad:#ff6961; --bad-soft:#512826;
   --sel:#1b3556;
-  --glass:rgba(44,44,46,.72); --glass-strong:rgba(36,36,38,.92); --glass-edge:rgba(255,255,255,.14); --glass-line:rgba(255,255,255,.12);
-  --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 16px rgba(0,0,0,.35); --shadow-lg:0 10px 40px rgba(0,0,0,.6);
+  --glass:rgba(34,34,37,.96); --glass-strong:rgba(34,34,37,.98); --glass-edge:rgba(255,255,255,.08); --glass-line:rgba(255,255,255,.12);
+  --shadow:0 1px 2px rgba(0,0,0,.4); --shadow-lg:0 6px 24px rgba(0,0,0,.5);
 }
 
 /* ---------- основа ---------- */
@@ -44,8 +44,8 @@ h1 .ic,h2 .ic,h3 .ic{color:var(--accent);opacity:1}
 .muted,.pagehead .sub{color:var(--muted)}
 .main{padding:24px 28px 48px;max-width:1500px}
 .card,.tile,.tcard,.catcard,.task,.chk-item,.mcard,.qcard,.tw,table.trows,.vswitch,.fx-prev,.timer,.code-big,.psy-intro{background-color:var(--card);color:var(--ink)}
-.card{border:0;border-radius:var(--radius);box-shadow:var(--shadow);padding:18px}
-.tile{border:0;border-radius:var(--radius);box-shadow:var(--shadow)}
+.card{border:1px solid var(--line2);border-radius:var(--radius);box-shadow:none;padding:18px}
+.tile{border:1px solid var(--line2);border-radius:var(--radius);box-shadow:none}
 .tile b,.tcard h3,.task-head b,.qrow .qn,.qnum b,table.trows td.nm,.thead .ttl,.logo{color:var(--brand)}
 .tcard,.catcard,.mcard,.task,.chk-item{border:1px solid var(--line2);border-radius:var(--radius);box-shadow:none}
 .tcard:hover,.catcard:hover{border-color:var(--accent);box-shadow:var(--shadow);background:var(--card)}
@@ -67,12 +67,12 @@ h1 .ic,h2 .ic,h3 .ic{color:var(--accent);opacity:1}
 
 /* ---------- кнопки и поля ---------- */
 input,select,textarea{background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-sm);padding:8px 11px;min-height:36px}
-input:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,122,255,.25)}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,111,219,.25)}
 input[type=checkbox],input[type=radio]{min-height:0;accent-color:var(--accent)}
 ::placeholder{color:var(--muted);opacity:.8}
-button,.btn{background:var(--fill);color:var(--accent);border:0;border-radius:var(--r-sm);padding:8px 16px;min-height:36px;font-weight:500;transition:background .12s,transform .12s}
+button,.btn{background:var(--fill);color:var(--ink);border:0;border-radius:var(--r-sm);padding:8px 16px;min-height:36px;font-weight:500;transition:background .12s,transform .12s}
 button:hover,.btn:hover{background:rgba(120,120,128,.2)}
-button:active{transform:scale(.97)}
+button:active{transform:none;filter:brightness(.96)}
 button.pri,.btn.pri{background:var(--accent);color:var(--on-accent);font-weight:600} button.pri:hover{background:var(--accent-press)}
 button.danger{background:rgba(255,59,48,.12);color:var(--bad);border:0}
 button.ghost{background:transparent}
@@ -100,15 +100,15 @@ tr.wait td,tr.warn-row td{background:var(--warn-soft)!important}
 /* ---------- боковая панель (планшет / ПК) ---------- */
 .side{background:var(--glass);color:var(--ink);border-right:1px solid var(--glass-line);width:248px}
 @supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
-  .side{-webkit-backdrop-filter:saturate(180%) blur(28px);backdrop-filter:saturate(180%) blur(28px)}
+  .side{-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 }
 .brand{border-bottom:0;padding:20px 18px 8px} .brand b{color:var(--ink);font-size:19px;letter-spacing:-.01em} .brand small{color:var(--muted)}
 .nav{padding:4px 8px}
 .nav .grp{color:var(--muted);font-size:11.5px;font-weight:600;letter-spacing:.04em;padding:14px 10px 4px}
 .nav a{color:var(--ink);border-left:0;border-radius:9px;padding:7px 10px;margin:1px 0}
 .nav a:hover{background:var(--fill);text-decoration:none}
-.nav a.on{background:var(--accent);color:#fff}
-.nav a .ic{color:var(--accent);opacity:1} .nav a.on .ic{color:#fff}
+.nav a.on{background:var(--hover);color:var(--accent);font-weight:600}
+.nav a .ic{color:var(--accent);opacity:1} .nav a.on .ic{color:var(--accent)}
 .side .who{border-top:1px solid var(--glass-line);color:var(--muted)}
 .side .who a{color:var(--accent)}
 .side .who select,.yearsel{background:var(--fill);color:var(--ink);border:0;border-radius:var(--r-sm)}
@@ -121,21 +121,21 @@ tr.wait td,tr.warn-row td{background:var(--warn-soft)!important}
 
 /* ---------- диалоги и уведомления: стекло ---------- */
 .modal-bg{background:rgba(0,0,0,.36)}
-.modal{background:var(--card);color:var(--ink);border-radius:20px;box-shadow:var(--shadow-lg);padding:20px 22px}
+.modal{background:var(--card);color:var(--ink);border-radius:14px;box-shadow:var(--shadow-lg);padding:20px 22px}
 @supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
-  .modal{background:var(--glass-strong);-webkit-backdrop-filter:saturate(180%) blur(30px);backdrop-filter:saturate(180%) blur(30px);border:1px solid var(--glass-edge)}
+  .modal{background:var(--glass-strong);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border:1px solid var(--glass-edge)}
 }
 .toast{background:var(--glass-strong);color:var(--ink);border:1px solid var(--glass-edge);border-radius:999px;padding:10px 20px;box-shadow:var(--shadow-lg);font-weight:500;bottom:auto;top:14px}
 .toast.err{background:rgba(215,0,21,.94);color:#fff}
 
 /* ---------- вход ---------- */
-form.card[style*="12vh"],form.card[style*="10vh"]{border-radius:24px;box-shadow:var(--shadow-lg)}
+form.card[style*="12vh"],form.card[style*="10vh"]{border-radius:16px;box-shadow:var(--shadow-lg)}
 
 /* ---------- страница ученика ---------- */
 body{background-image:none}
 .thead{background:var(--glass-strong);border-bottom:1px solid var(--glass-line)}
 @supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
-  .thead{-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
+  .thead{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 }
 .timer{border:1px solid var(--line);border-radius:10px} .timer.low{color:#fff;background:var(--bad);border-color:var(--bad)}
 .qcard{border:0;border-radius:18px;box-shadow:var(--shadow)}
@@ -149,7 +149,7 @@ body{background-image:none}
 .navq button.ans{background:var(--sel);color:var(--accent);border:0}
 .navq button.cur{background:var(--accent);color:#fff}
 .progress{background:var(--fill)} .progress i{background:var(--accent)}
-.bigmark{background:var(--accent);box-shadow:0 8px 24px rgba(0,122,255,.35)}
+.bigmark{background:var(--accent);box-shadow:0 8px 24px rgba(47,111,219,.35)}
 .spin{border-color:var(--fill);border-top-color:var(--accent)}
 .studs button{background:var(--card);border-radius:12px;box-shadow:var(--shadow);border:0;min-height:48px;color:var(--ink)}
 .studs button:hover{background:var(--sel)}
@@ -168,7 +168,7 @@ body{background-image:none}
   .main{padding:max(14px,env(safe-area-inset-top)) 14px calc(var(--tabbar-h) + 40px + env(safe-area-inset-bottom))}
   h1{font-size:28px;letter-spacing:-.02em}
   .tabbar{display:flex;position:fixed;left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:40;height:var(--tabbar-h);
-    padding:6px;border-radius:32px;background:var(--glass-strong);border:1px solid var(--glass-edge);box-shadow:var(--shadow-lg);justify-content:space-between;gap:2px}
+    padding:6px;border-radius:22px;background:var(--glass-strong);border:1px solid var(--glass-edge);box-shadow:var(--shadow-lg);justify-content:space-between;gap:2px}
   .tabbar a,.tabbar button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:26px;
     color:var(--muted);font-size:10.5px;font-weight:600;background:transparent;border:0;padding:4px 2px;min-height:0;text-decoration:none}
   .tabbar .ic{width:22px;height:22px;margin:0}
@@ -229,3 +229,6 @@ body{background-image:none}
   .langs{flex:0 0 auto}
   .langs button{min-height:32px;padding:2px 10px}
 }
+
+.apr-seg{display:flex;flex-wrap:wrap;gap:8px}
+.apr-seg button{min-width:140px}

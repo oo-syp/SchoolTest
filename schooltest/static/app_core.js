@@ -72,6 +72,7 @@ var A = window.A = { routes: {}, me: null };
     if (A.isAdmin() && !A.me.settings.org_type && r.name !== "admin") { location.hash = "#/admin"; return; }
     drawSide(r.name);
     MAIN.innerHTML = "";
+    MAIN.appendChild(h("button", { class: "menu-btn", onclick: function () { SIDE.classList.toggle("open"); } }, t("Меню")));
     var fn = A.routes[r.name] || A.routes.tests;
     var box = h("div");
     if (A.isArchiveYear() && ["classes", "runs", "psy", "student", "psyres"].indexOf(r.name) >= 0)
@@ -100,6 +101,32 @@ var A = window.A = { routes: {}, me: null };
     if (v === "light" || v === "dark") document.documentElement.setAttribute("data-theme", v);
     else document.documentElement.removeAttribute("data-theme");
   }
+  /* вид программы: «modern» (спокойный, в стиле Apple) или «classic» (как в версии 1.6) */
+  function designPref() { try { return localStorage.getItem("st-design") === "classic" ? "classic" : "modern"; } catch (e) { return "modern"; } }
+  function applyDesign(d) {
+    try { if (d === "classic") localStorage.setItem("st-design", "classic"); else localStorage.removeItem("st-design"); } catch (e) {}
+    Array.prototype.forEach.call(document.querySelectorAll("link[data-ios]"), function (l) { l.disabled = d === "classic"; });
+    document.documentElement.setAttribute("data-design", d);
+  }
+  A.route("appearance", function (box) {
+    A.head(box, t("Оформление"), t("Внешний вид программы на этом устройстве"));
+    function seg(title, hint, opts, cur, fn) {
+      var wrap = h("div", { class: "apr-seg" });
+      opts.forEach(function (o) {
+        var b = h("button", { type: "button", class: cur() === o[0] ? "pri" : null, onclick: function () {
+          fn(o[0]); Array.prototype.forEach.call(wrap.children, function (c, i) { c.className = opts[i][0] === cur() ? "pri" : ""; });
+        } }, window.ICO ? ICO.ico(o[2], "mr") : "", o[1]);
+        b.setAttribute("data-ico", o[2]);
+        wrap.appendChild(b);
+      });
+      return h("div", { style: { marginBottom: "22px" } }, h("h3", { style: { marginTop: 0 } }, title), h("p", { class: "muted" }, hint), wrap);
+    }
+    box.appendChild(h("div", { class: "card", style: { maxWidth: "640px" } },
+      seg(t("Вид программы"), t("Новое оформление спокойное и матовое, с нижней панелью вкладок на телефоне. Если оно не подходит, вернитесь к классическому виду — как в версии 1.6. Выбор действует только в этом браузере."),
+        [["modern", t("Современное"), "palette"], ["classic", t("Классическое"), "table-list"]], designPref, applyDesign),
+      seg(t("Тема"), t("Светлая, тёмная или как в системе. Тема работает в современном оформлении."),
+        [["auto", t("Авто"), "circle-half-stroke"], ["light", t("Светлая"), "sun"], ["dark", t("Тёмная"), "moon"]], themePref, applyTheme)));
+  });
   function themeSwitch() {
     var box = h("div", { class: "themesw", role: "group", "aria-label": t("Оформление") });
     function mk(v, label, icon) {
@@ -133,10 +160,11 @@ var A = window.A = { routes: {}, me: null };
     });
     body.appendChild(h("div", { class: "mg" }, t("Оформление")));
     body.appendChild(themeSwitch());
+    var al = h("a", { class: "mi", href: "#/appearance" }, window.ICO ? ICO.ico("palette") : "", t("Вид программы и тема")); al.setAttribute("data-ico", "palette"); body.appendChild(al);
     var close = null;
     body.addEventListener("click", function (e) {
       var a = e.target.closest && e.target.closest("a.mi");
-      if (a) { var bg = document.querySelector(".modal-bg"); if (bg) { var bt = bg.querySelector(".acts button"); if (bt) bt.click(); } }
+      if (a) { var bg = document.querySelector(".modal-bg"); if (bg) { var bt = bg.querySelector(".acts button.pri"); if (bt) bt.click(); } }
     });
     ST.modal(h("span", null, A.me.user.full_name || A.me.user.login), body, [
       { text: t("Выйти"), value: "out" }, { text: t("Закрыть"), cls: "pri", value: null }]).then(function (v) { if (v === "out") logout(); });
@@ -210,7 +238,7 @@ var A = window.A = { routes: {}, me: null };
     SIDE.appendChild(nav);
     SIDE.appendChild(h("div", { class: "who" },
       h("div", null, A.me.user.full_name || A.me.user.login),
-      h("div", null, h("a", { href: "#/password" }, t("Сменить пароль")), " · ",
+      h("div", null, h("a", { href: "#/appearance" }, t("Оформление")), " · ", h("a", { href: "#/password" }, t("Сменить пароль")), " · ",
         h("a", { href: "#", onclick: function (e) { e.preventDefault(); logout(); } }, t("Выйти"))),
       h("div", { style: { marginTop: "6px" } }, lang), themeSwitch()));
     drawTabbar(cur, nav);
