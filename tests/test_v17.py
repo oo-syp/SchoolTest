@@ -61,7 +61,7 @@ class V17Test(ApiTest):
             p.fill("input[type=password]", "Secret123")
             p.click("button.pri")
             p.wait_for_selector(".nav")
-            for h in ("#/tests", "#/runs", "#/classes", "#/surveys", "#/psy", "#/admin"):
+            for h in ("#/tests", "#/runs", "#/classes", "#/surveys", "#/exam", "#/psy", "#/admin"):
                 p.evaluate("location.hash=%r" % h)
                 p.wait_for_timeout(500)
                 for m in pat.finditer(p.inner_text("body")):
@@ -88,7 +88,7 @@ class V17Test(ApiTest):
             p.wait_for_selector(".tabbar")
             p.click(".tabbar button")
             p.wait_for_selector(".more-sheet a.mi")
-            p.query_selector_all(".more-sheet a.mi")[3].click()
+            p.click(".more-sheet a.mi[href=\"#/classes\"]")
             p.wait_for_timeout(600)
             self.assertTrue(p.query_selector(".tabbar"), "после выбора пункта пользователь вышел из программы")
             self.assertFalse(p.query_selector("input[type=password]"))
