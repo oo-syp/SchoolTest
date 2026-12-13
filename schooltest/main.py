@@ -135,45 +135,61 @@ def run_gui(app, srv, cfg, data_dir):
     st = {"app": app, "srv": srv}
     root = tk.Tk()
     root.title("%s %s — сервер" % (APP_NAME, APP_VERSION))
-    root.geometry("640x600")
-    root.minsize(540, 560)
+    root.geometry("680x820")
+    root.minsize(620, 760)
     try:
         ico = os.path.join(resource_dir(), "icon.ico")
         if os.path.exists(ico):
             root.iconbitmap(ico)
     except Exception:
         pass
-    bg = "#f4f6fa"
+    from . import winui
+    th = winui.TEST
+    bg = th.bg
     root.configure(bg=bg)
-    tk.Label(root, text=APP_NAME, font=("Segoe UI", 20, "bold"), fg="#1f3a68", bg=bg).pack(pady=(14, 0))
-    tk.Label(root, text="Тестирование в локальной сети", font=("Segoe UI", 10), bg=bg).pack()
-    status = tk.Label(root, text="Сервер работает", font=("Segoe UI", 10, "bold"), fg="#1b7f3b", bg=bg)
-    status.pack(pady=(10, 4))
-    tk.Label(root, text="Адрес для учеников (откройте в браузере на любом компьютере сети; по имени компьютера — первый).\n"
-                        "Учитель входит по адресу с /teacher в конце:", bg=bg, font=("Segoe UI", 9)).pack()
-    box = tk.Text(root, height=6, width=64, font=("Consolas", 10), relief="flat", bd=6)
-    box.pack(padx=16, pady=6, fill="x")
+    outer = tk.Frame(root, bg=bg)
+    outer.pack(fill="both", expand=True, padx=20, pady=16)
+    icon_img = winui.app_icon(root, os.path.join(resource_dir(), "icon-192.png"))
+    winui.header(outer, th, APP_NAME, 'Тестирование в локальной сети', APP_VERSION, icon_img).pack(fill="x")
+    upd_slot = tk.Frame(outer, bg=bg)
+    upd_slot.pack(fill="x", pady=(10, 0))
+    stat_card = winui.Card(outer, th)
+    stat_card.pack(fill="x", pady=(8, 0))
+    pill = winui.StatusPill(stat_card.body, th)
+    pill.pack(anchor="w")
+    tk.Label(stat_card.body, text='Адреса для учеников (по имени компьютера — первый). Учитель входит по адресу с /teacher в конце:', bg=th.card, fg=th.muted, font=("Segoe UI", 9), justify="left").pack(anchor="w", pady=(8, 4))
+    box = tk.Frame(stat_card.body, bg=th.card)
+    box.pack(fill="x")
+    toast_lbl = tk.Label(stat_card.body, text="", bg=th.card, fg=th.ok, font=("Segoe UI", 9))
+    toast_lbl.pack(anchor="w")
+
+    def toast(text):
+        toast_lbl.config(text=text)
+        root.after(2500, lambda: toast_lbl.config(text=""))
+
+    def copy_one(u):
+        root.clipboard_clear()
+        root.clipboard_append(u)
+        toast("Адрес скопирован")
 
     def fill_urls():
-        box.configure(state="normal")
-        box.delete("1.0", "end")
         try:
-            box.insert("1.0", "\n".join(urls(cfg["port"], cfg["host"])))
+            lst = urls(cfg["port"], cfg["host"])
         except Exception:  # noqa — служба ещё не создала базу
-            box.insert("1.0", "http://127.0.0.1:%d" % cfg["port"])
-        box.configure(state="disabled")
+            lst = ["http://127.0.0.1:%d" % cfg["port"]]
+        winui.url_rows(box, th, lst, copy_one)
 
     def primary_url():
         return urls(cfg["port"], cfg["host"])[0]
 
     def copy_url():
-        root.clipboard_clear()
-        root.clipboard_append(primary_url())
-        messagebox.showinfo(APP_NAME, "Адрес скопирован:\n" + primary_url())
+        copy_one(primary_url())
 
     fill_urls()
-    btns = tk.Frame(root, bg=bg)
-    btns.pack(pady=6)
+    ctl = winui.Card(outer, th, "Управление")
+    ctl.pack(fill="x", pady=(10, 0))
+    btns = tk.Frame(ctl.body, bg=th.card)
+    btns.pack(fill="x")
 
     def open_browser():
         webbrowser.open("http://127.0.0.1:%d/teacher" % cfg["port"])
@@ -220,7 +236,7 @@ def run_gui(app, srv, cfg, data_dir):
 
     def quit_app():
         if service_on():
-            messagebox.showinfo(APP_NAME, "Включён запуск как служба Windows, поэтому закрыть программу крестиком нельзя.\n\n"
+            messagebox.showinfo(APP_NAME, "Включён автозапуск (служба Windows или задание планировщика), поэтому закрыть программу крестиком нельзя.\n\n"
                                 "Остановить сервер можно только в «Диспетчере задач» (от имени администратора) "
                                 "или в services.msc (служба «SchoolTest»).")
             return
@@ -232,31 +248,39 @@ def run_gui(app, srv, cfg, data_dir):
                 st["app"].db.close()
             root.destroy()
 
-    for i, (text, cmd) in enumerate([("Открыть программу", open_browser), ("Копировать адрес", copy_url), ("Резервная копия", backup_now),
-                                      ("Папка с данными", open_folder), ("Сбросить пароль администратора", reset_admin),
-                                      ("Остановить", quit_app)]):
-        tk.Button(btns, text=text, command=cmd, width=26 if i == 4 else 17,
-                  font=("Segoe UI", 9)).grid(row=i // 3, column=i % 3, padx=3, pady=3)
+    def check_updates():
+        upd.check(False)
+
+    items = [("Открыть программу", open_browser, "primary"), ("Копировать адрес", copy_url, "secondary"),
+             ("Резервная копия", backup_now, "secondary"), ("Папка с данными", open_folder, "secondary"),
+             ("Сбросить пароль", reset_admin, "secondary"), ("Проверить обновления", check_updates, "secondary"), ("Остановить", quit_app, "danger")]
+    for i, (text, cmd, kind) in enumerate(items):
+        winui.FlatButton(btns, th, text, cmd, kind=kind).grid(row=i // 3, column=i % 3, padx=3, pady=3, sticky="ew")
+    for c in range(3):
+        btns.grid_columnconfigure(c, weight=1, uniform="b")
 
     # --- служба Windows
-    svc = tk.LabelFrame(root, text=" Служба Windows ", bg=bg, font=("Segoe UI", 9, "bold"), padx=10, pady=6)
-    svc.pack(fill="x", padx=16, pady=8)
+    svc_card = winui.Card(outer, th, "Автозапуск")
+    svc_card.pack(fill="x", pady=(10, 0))
+    svc = svc_card.body
     var = tk.BooleanVar(value=service_on())
-    chk = tk.Checkbutton(svc, text="Запускать как службу Windows (автозагрузка)", variable=var, bg=bg, font=("Segoe UI", 10))
+    chk = tk.Checkbutton(svc, text="Запускать при старте Windows (автозагрузка)", variable=var, bg=th.card, activebackground=th.card, fg=th.text,
+                         selectcolor=th.card, font=("Segoe UI", 10))
     chk.pack(anchor="w")
-    svc_lbl = tk.Label(svc, text="", bg=bg, fg="#555", font=("Segoe UI", 8), justify="left", wraplength=560)
+    svc_lbl = tk.Label(svc, text="", bg=th.card, fg=th.muted, font=("Segoe UI", 9), justify="left", wraplength=560)
     svc_lbl.pack(anchor="w")
-    tk.Label(svc, text="Сервер запускается при включении компьютера, до входа пользователя в систему. При включённой службе окно "
-                       "нельзя закрыть крестиком; остановка — «Диспетчер задач» (администратор) или services.msc.",
-             bg=bg, fg="#555", font=("Segoe UI", 8), justify="left", wraplength=580).pack(anchor="w", pady=(2, 4))
+    tk.Label(svc, text="Сервер запускается при включении компьютера, до входа пользователя в систему. Пока автозапуск включён, окно "
+                       "нельзя закрыть крестиком; остановить сервер можно в «Диспетчере задач» (от администратора) или в «Планировщике заданий».", bg=th.card, fg=th.muted, font=("Segoe UI", 8), justify="left", wraplength=560).pack(anchor="w", pady=(2, 8))
 
     def refresh_svc():
         s = winservice.status()
-        names = {"none": "не установлена", "running": "установлена, работает", "stopped": "установлена, остановлена", "pending": "запускается…"}
-        svc_lbl.config(text="Состояние службы: " + names.get(s, s) + ("" if winservice.IS_WIN else " (только в Windows)"))
-        status.config(text="Сервер работает как служба Windows" if s in ("running", "pending") else
-                      ("Служба установлена, но остановлена" if s == "stopped" else "Сервер работает"),
-                      fg="#1b7f3b" if s != "stopped" else "#b26a00")
+        k = winservice.kind() if s != "none" else "none"
+        names = {"none": "выключен", "running": "включён, работает", "stopped": "включён, но сервер остановлен", "pending": "запускается…"}
+        how = {"service": " (служба Windows)", "task": " (задание планировщика)"}.get(k, "")
+        svc_lbl.config(text="Автозапуск: " + names.get(s, s) + how + ("" if winservice.IS_WIN else " (только в Windows)"))
+        pill.set("Сервер работает в фоне (автозапуск)" if s in ("running", "pending") else
+                 ("Автозапуск включён, но сервер остановлен" if s == "stopped" else "Сервер работает"),
+                 "warn" if s == "stopped" else "ok")
 
     def restart_local():
         try:
@@ -283,22 +307,31 @@ def run_gui(app, srv, cfg, data_dir):
             messagebox.showinfo(APP_NAME, "Службы Windows доступны только в Windows.")
             var.set(False)
             return
-        if want == now:
+        if want == now and not (want and winservice.status() == "stopped"):
             messagebox.showinfo(APP_NAME, "Изменений нет.")
-            return
+            return                                   # если автозапуск установлен, но остановлен — «Применить» переустанавливает его
         base = '--data "%s" --port %d' % (data_dir, int(cfg["port"]))
         if want:
             stop_local()                       # освободить порт для службы
             code = winservice.run_elevated("--service-install " + base)
-            for _ in range(30):
+            for _ in range(60):
                 if winservice.status() == "running":
                     break
                 time.sleep(0.5)
-            if code == 0 and winservice.status() == "running":
-                messagebox.showinfo(APP_NAME, "Служба установлена и запущена. Теперь сервер стартует вместе с компьютером.")
+            if winservice.status() == "running":
+                messagebox.showinfo(APP_NAME, "Автозапуск настроен, сервер работает в фоне и будет стартовать вместе с компьютером "
+                                    "(до входа пользователя в систему).")
             else:
                 var.set(False)
-                messagebox.showerror(APP_NAME, "Службу установить не удалось (нужны права администратора — подтвердите запрос Windows).")
+                why = ""
+                try:
+                    with open(os.path.join(data_dir, "service_cmd.log"), encoding="utf-8") as f:
+                        why = f.read().strip()
+                except OSError:
+                    pass
+                if code is None:
+                    why = "Запрос прав администратора отклонён или не подтверждён."
+                messagebox.showerror(APP_NAME, "Автозапуск настроить не удалось.\n\n%s\n\nПодробности: файлы service.log и service_cmd.log в папке данных." % (why or "Причина неизвестна."))
                 restart_local()
         else:
             code = winservice.run_elevated("--service-remove")
@@ -310,13 +343,44 @@ def run_gui(app, srv, cfg, data_dir):
                 messagebox.showerror(APP_NAME, "Службу удалить не удалось (нужны права администратора).")
         refresh_svc()
 
-    tk.Button(svc, text="Применить", command=apply_service, width=14, font=("Segoe UI", 9, "bold")).pack(anchor="w")
+    winui.FlatButton(svc, th, "Применить", apply_service, kind="primary").pack(anchor="w")
     refresh_svc()
-    tk.Label(root, text="Данные: " + data_dir, bg=bg, fg="#555", font=("Segoe UI", 8), wraplength=600).pack(pady=(4, 0))
-    tk.Label(root, text="HTTPS-сертификат: в программе «Администрирование → HTTPS и адрес».", bg=bg, fg="#555",
-             font=("Segoe UI", 8)).pack()
-    tk.Label(root, text="%s\nРазработчик: %s · %s" % (APP_ORG, APP_AUTHOR, APP_CITY_YEAR), bg=bg, fg="#666",
-             font=("Segoe UI", 8)).pack(side="bottom", pady=8)
+    tk.Label(outer, text="Данные: %s" % data_dir, bg=bg, fg=th.muted, font=("Segoe UI", 8), wraplength=600, justify="left").pack(anchor="w", pady=(10, 0))
+    tk.Label(outer, text="%s · Разработчик: %s · %s" % (APP_ORG, APP_AUTHOR, APP_CITY_YEAR), bg=bg, fg=th.muted,
+             font=("Segoe UI", 8), wraplength=600, justify="left").pack(anchor="w", pady=(2, 0))
+
+    # --- обновление из окна
+    def autostart_cmds():
+        k = winservice.kind()
+        if k == "service":
+            return (["sc stop SchoolTest"], ["sc start SchoolTest"])
+        if k == "task":
+            return (["schtasks /End /TN \"SchoolTest\""], ["schtasks /Run /TN \"SchoolTest\""])
+        return None
+
+    def before_apply():
+        if st["app"]:
+            try:
+                st["app"].db.backup(st["app"].backup_dir, "before_update")
+            except Exception:  # noqa — копия не критична для замены exe
+                pass
+        stop_local()
+
+    def quit_now():
+        root.destroy()
+        os._exit(0)
+
+    upd = winui.Updater(root, th, APP_NAME, "oo-syp/SchoolTest", APP_VERSION,
+                        {"data_dir": data_dir, "autostart": autostart_cmds, "before_apply": before_apply, "quit": quit_now}, upd_slot)
+
+    def silent_check():
+        try:
+            if st["app"] and not st["app"].db.get_setting("update_check", True):
+                return
+        except Exception:  # noqa
+            pass
+        upd.check(True)
+    root.after(2500, silent_check)
     root.protocol("WM_DELETE_WINDOW", quit_app)
 
     def tick():
@@ -350,7 +414,39 @@ def _service_cmd(args, data_dir, cfg):
     else:
         ok, msg = winservice.stop()
     print(msg)
+    try:    # окно программы показывает причину, если запрос выполнялся в отдельном процессе с правами администратора
+        with open(os.path.join(data_dir, "service_cmd.log"), "w", encoding="utf-8") as f:
+            f.write(("OK: " if ok else "ОШИБКА: ") + msg + "\n")
+    except OSError:
+        pass
     return 0 if ok else 1
+
+
+def run_headless(data_dir, cfg):
+    """Сервер без окна (автозапуск через планировщик заданий): журнал в service.log, работает до завершения процесса."""
+    log = open(os.path.join(data_dir, "service.log"), "a", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stderr = log
+    cfg["open_browser"] = False
+    print("%s: запуск сервера без окна" % time.strftime("%Y-%m-%d %H:%M:%S"))
+    app = init_app(data_dir)
+    srv = None
+    for attempt in range(30):        # порт может быть занят ещё не закрытым окном — ждём и пробуем снова
+        try:
+            srv = start_server(app, cfg)
+            break
+        except OSError as e:
+            print("порт %s занят (%s), повтор %d" % (cfg["port"], e, attempt + 1))
+            time.sleep(2)
+    if srv is None:
+        return 1
+    start_background(app, cfg)
+    print("%s: сервер запущен, порт %s" % (time.strftime("%Y-%m-%d %H:%M:%S"), cfg["port"]))
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        srv.stop()
+    return 0
 
 
 def run_as_service(data_dir, cfg):
@@ -397,6 +493,7 @@ def main(argv=None):
     ap.add_argument("--service-remove", action="store_true")
     ap.add_argument("--service-start", action="store_true")
     ap.add_argument("--service-stop", action="store_true")
+    ap.add_argument("--headless", action="store_true", help="сервер без окна (автозапуск через планировщик)")
     args = ap.parse_args(argv)
 
     data_dir = os.path.abspath(args.data) if args.data else default_data_dir()
@@ -405,6 +502,7 @@ def main(argv=None):
     cfg = load_config(data_dir)
     if args.port:
         cfg["port"] = args.port
+    winservice.set_port(cfg["port"])
     if args.local:
         cfg["host"] = "127.0.0.1"
     if args.nobrowser:
@@ -414,6 +512,8 @@ def main(argv=None):
     if args.service:
         cfg["open_browser"] = False
         return run_as_service(data_dir, cfg)
+    if args.headless:
+        return run_headless(data_dir, cfg)
     save_config(data_dir, cfg)
 
     if winservice.status() in ("running", "pending"):

@@ -1,0 +1,31 @@
+/* Бланк ответов ЦЭ/ЦТ (1.7.2): экран ученика и ввод с бумажных бланков */
+.xb h3{margin:18px 0 4px;font-size:17px}
+.xb h4{margin:18px 0 2px;font-size:14px}
+.xb .small{font-size:12px;margin:0 0 8px}
+.xb-a{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 18px}
+.xb-arow{display:flex;align-items:center;gap:6px;padding:3px 0;border-bottom:1px solid var(--line,#dde3e5)}
+.xb-n{font-weight:700;min-width:34px;font-variant-numeric:tabular-nums}
+.xb-opt{width:38px;height:38px;padding:0;border-radius:50%;justify-content:center;font-weight:600;font-size:15px;line-height:1}
+.xb-opt.on{background:var(--brand2,#1f9d63);border-color:var(--brand2,#1f9d63);color:#fff}
+.xb-pairs{display:flex;flex-wrap:wrap;gap:8px 14px}
+.xb-pair{display:flex;align-items:center;gap:6px}
+.xb-pair input[type=number]{width:70px}
+.xb-pairs.wide .xb-pair input[type=text]{width:150px}
+.xb-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 18px}
+.xb-brow{display:flex;align-items:center;gap:8px}
+.xb-brow input{flex:1;min-width:0;font-size:16px}
+.xb-bar{position:sticky;bottom:0;display:flex;gap:10px;align-items:center;padding:10px 0;margin-top:18px;background:var(--bg,#fff);border-top:1px solid var(--line,#dde3e5)}
+.xr-score{font-size:34px;font-weight:800;margin:6px 0}
+.xr-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-top:10px}
+.xr-it{border:1px solid var(--line,#dde3e5);border-radius:8px;padding:6px 8px;font-size:13px}
+.xr-it.ok{border-color:#1f9d55;background:rgba(31,157,85,.08)}
+.xr-it.bad{border-color:#c2362f;background:rgba(194,54,47,.08)}
+.xr-it.half{border-color:#b26a00;background:rgba(178,106,0,.08)}
+.xk-row{display:grid;grid-template-columns:44px 1fr auto auto;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line,#dde3e5)}
+.xk-keys{display:flex;gap:4px}
+.xk-keys button{width:32px;height:32px;padding:0;justify-content:center;border-radius:50%}
+.xk-keys button.on{background:var(--brand2,#1f9d63);border-color:var(--brand2,#1f9d63);color:#fff}
+.bar-hist{display:flex;align-items:flex-end;gap:3px;height:90px;margin-top:8px}
+.bar-hist div{flex:1;background:var(--brand2,#1f9d63);min-width:6px;border-radius:3px 3px 0 0;position:relative}
+.bar-hist div span{position:absolute;bottom:100%;left:0;right:0;text-align:center;font-size:10px}
+@media (max-width:640px){.xb-a{grid-template-columns:1fr}.xk-row{grid-template-columns:40px 1fr}.xb-opt{width:44px;height:44px}}

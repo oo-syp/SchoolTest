@@ -72,7 +72,7 @@
   }
 
   // меню: по адресу (не зависит от языка)
-  var NAV = { tests: "clipboard-question", test: "clipboard-question", runs: "play", surveys: "square-poll-vertical", classes: "school", leavers: "box-archive", psy: "brain",
+  var NAV = { tests: "clipboard-question", test: "clipboard-question", runs: "play", surveys: "square-poll-vertical", exam: "file-pen", examvar: "file-pen", examrun: "file-pen", classes: "school", leavers: "box-archive", psy: "brain",
     admin: "gear", users: "users-gear", years: "calendar", compilers: "code", backup: "database", https: "certificate", audit: "clipboard-list",
     help: "circle-question", about: "circle-info", password: "key", dynamics: "chart-line", bank: "layer-group", favorites: "star", folders: "folder" };
   // правила для кнопок и заголовков: русские и белорусские основы

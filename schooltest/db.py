@@ -6,7 +6,7 @@ import sqlite3
 import threading
 import time
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -306,7 +306,45 @@ CREATE TABLE IF NOT EXISTS survey_responses (
     created_at REAL
 );
 CREATE INDEX IF NOT EXISTS ix_survey_resp_run ON survey_responses(run_id);
+-- 1.7.2: подготовка к ЦЭ/ЦТ (ключи ответов, проведение по коду, результаты с бланков)
+CREATE TABLE IF NOT EXISTS exam_variants (
+    id INTEGER PRIMARY KEY,
+    owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    title TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    variant_no TEXT NOT NULL DEFAULT '',
+    spec TEXT NOT NULL DEFAULT '{}',
+    conv TEXT NOT NULL DEFAULT '{}',
+    archived INTEGER NOT NULL DEFAULT 0,
+    created_at REAL
+);
+CREATE TABLE IF NOT EXISTS exam_runs (
+    id INTEGER PRIMARY KEY,
+    variant_id INTEGER REFERENCES exam_variants(id) ON DELETE SET NULL,
+    class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL,
+    owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    code TEXT,
+    status TEXT NOT NULL DEFAULT 'open',
+    snapshot TEXT NOT NULL DEFAULT '{}',
+    created_at REAL NOT NULL,
+    closed_at REAL
+);
+CREATE INDEX IF NOT EXISTS ix_exam_runs_code ON exam_runs(code, status);
+CREATE TABLE IF NOT EXISTS exam_results (
+    id INTEGER PRIMARY KEY,
+    run_id INTEGER NOT NULL REFERENCES exam_runs(id) ON DELETE CASCADE,
+    student_id INTEGER REFERENCES students(id) ON DELETE SET NULL,
+    name TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'online',
+    blank TEXT NOT NULL DEFAULT '{}',
+    primary_score INTEGER NOT NULL DEFAULT 0,
+    test_score INTEGER,
+    detail TEXT NOT NULL DEFAULT '{}',
+    created_at REAL
+);
+CREATE INDEX IF NOT EXISTS ix_exam_results_run ON exam_results(run_id);
 """
+
 
 
 class Database(object):

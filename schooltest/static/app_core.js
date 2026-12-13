@@ -192,13 +192,14 @@ var A = window.A = { routes: {}, me: null };
     var nav = h("nav", { class: "nav" });
     function link(name, text, hash) {
       nav.appendChild(h("a", { href: hash || "#/" + name, class: cur === name || (name === "tests" && cur === "test") ||
-        (name === "runs" && (cur === "run" || cur === "attempt")) || (name === "classes" && cur === "student") ||
+        (name === "runs" && (cur === "run" || cur === "attempt")) || (name === "classes" && cur === "student") || (name === "exam" && (cur === "examvar" || cur === "examrun")) ||
         (name === "psy" && (cur === "psyrun" || cur === "psyres" || cur === "psymethod" || cur === "psystudent")) ? "on" : null }, text));
     }
     nav.appendChild(h("div", { class: "grp" }, t("Работа")));
     link("tests", t("Тесты"));
     link("runs", t("Проведение и результаты"));
     link("surveys", t("Анкеты"));
+    link("exam", t("Подготовка к ЦЭ/ЦТ"));
     link("classes", A.N("classes"));
     if (A.isAdmin()) link("leavers", t("Архив выбывших"));
     if (A.isPsy() && A.isSchool()) {
