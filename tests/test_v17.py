@@ -71,5 +71,37 @@ class V17Test(ApiTest):
         self.assertEqual(found, [])
 
 
+    def test_more_sheet_keeps_session_and_design_switch(self):
+        """Пункт листа «Ещё» открывает раздел без повторного входа; «Классическое» отключает ios.css."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except Exception:
+            self.skipTest("нет playwright")
+        with sync_playwright() as pw:
+            br = pw.chromium.launch()
+            ctx = br.new_context(viewport={"width": 390, "height": 800}, is_mobile=True, has_touch=True)
+            p = ctx.new_page()
+            p.goto(self.base + "/teacher")
+            p.fill("input[type=text]", "admin")
+            p.fill("input[type=password]", "Secret123")
+            p.click("button.pri")
+            p.wait_for_selector(".tabbar")
+            p.click(".tabbar button")
+            p.wait_for_selector(".more-sheet a.mi")
+            p.query_selector_all(".more-sheet a.mi")[3].click()
+            p.wait_for_timeout(600)
+            self.assertTrue(p.query_selector(".tabbar"), "после выбора пункта пользователь вышел из программы")
+            self.assertFalse(p.query_selector("input[type=password]"))
+            self.assertEqual(p.evaluate("location.hash"), "#/classes")
+            p.evaluate("location.hash='#/appearance'")
+            p.wait_for_selector(".apr-seg")
+            p.click(".apr-seg button >> nth=1")
+            self.assertTrue(p.evaluate("document.querySelector('link[data-ios]').disabled"))
+            p.reload()
+            p.wait_for_timeout(500)
+            self.assertTrue(p.evaluate("document.querySelector('link[data-ios]').disabled"))
+            br.close()
+
+
 if __name__ == "__main__":
     unittest.main()
