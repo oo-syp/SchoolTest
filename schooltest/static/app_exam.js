@@ -184,9 +184,11 @@
   function printBlank(v, students) {
     api("GET", "/api/exam/templates").then(function (r) {
       var s = r.subjects.filter(function (x) { return x.code === v.subject; })[0] || {};
-      var base = { na: v.a_count, nb: v.b_count, subject_num: s.num, subject_name: s.name, variant_no: v.variant_no };
-      var list = students && students.length ? students : [{ name: "" }];
-      A.printHtml(v.title, list.map(function (st) { return ExamBlank.printHtml(Object.assign({}, base, { fio: st.name })); }).join(""), ExamBlank.PRINT_CSS);
+      var base = { na: v.a_count, nb: v.b_count, subject_num: s.num, variant_no: v.variant_no };
+      var n = students && students.length ? students.length : 1;
+      var pages = [];
+      for (var i = 0; i < n; i++) pages.push(ExamSheet.page(base));
+      A.printHtml(v.title, pages.join(""), ExamSheet.PRINT_CSS);
     });
   }
 

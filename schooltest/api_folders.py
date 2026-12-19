@@ -54,7 +54,7 @@ def api_folder_add(req):
 
 @router.route("PUT", "/api/folders/:fid")
 def api_folder_put(req, fid):
-    need(req.user and req.user["role"] in ("teacher", "psychologist", "admin"), "Недостаточно прав")
+    need(is_admin(req), "Переименовывать и перемещать папки может только администратор")
     f = db().one("SELECT * FROM folders WHERE id=?", (int(fid),))
     need(f, "Папка не найдена", 404)
     d = req.json()
@@ -83,12 +83,13 @@ def api_folder_put(req, fid):
 
 @router.route("DELETE", "/api/folders/:fid")
 def api_folder_delete(req, fid):
-    need(req.user and req.user["role"] in ("teacher", "psychologist", "admin"), "Недостаточно прав")
+    """Удаляет папку. Тесты из неё не удаляются, а переходят в корневую папку; вложенные папки поднимаются на уровень выше."""
+    need(is_admin(req), "Удалять папки может только администратор")
     f = db().one("SELECT * FROM folders WHERE id=?", (int(fid),))
     need(f, "Папка не найдена", 404)
     with db().tx():
         db().ex("UPDATE tests SET folder_id=NULL WHERE folder_id=?", (int(fid),))
-        db().ex("UPDATE folders SET parent_id=NULL WHERE parent_id=?", (int(fid),))
+        db().ex("UPDATE folders SET parent_id=? WHERE parent_id=?", (f["parent_id"], int(fid)))
         db().ex("DELETE FROM folders WHERE id=?", (int(fid),))
     db().audit(req.user, req.ip, "folder_delete", f["name"])
     return {"ok": True}

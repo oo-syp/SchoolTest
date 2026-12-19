@@ -209,3 +209,19 @@ td.acts button,td.acts .btn{margin-left:4px}
 /* 1.7: элементы современного оформления скрыты в классическом виде (ios.css отключён) */
 .tabbar,.sheet-more,.themesw{display:none}
 .apr-seg{display:flex;flex-wrap:wrap;gap:8px}
+
+/* папки тестов: компактная полоса на телефоне, управление папками */
+.twrap{display:flex;gap:16px;align-items:flex-start}
+.fside .fmanage{margin-top:8px}
+.fm-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}
+.fm-row .fm-name{flex:1 1 160px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:760px){
+  .twrap{flex-direction:column;gap:8px;align-items:stretch}
+  .twrap>div:last-child{width:100%}
+  .fside{min-width:0!important;display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;padding:6px 8px!important;-webkit-overflow-scrolling:touch;border-radius:12px}
+  .fside .fnode{flex:0 0 auto;padding:5px 12px!important;border-radius:999px;border:1px solid var(--line);font-size:13px;max-width:none}
+  .fside .fmanage{flex:0 0 auto;margin-top:0;white-space:nowrap}
+  .tlist{grid-template-columns:1fr;gap:8px}
+  .tcard{padding:10px 12px;gap:3px}
+  .tcard h3{font-size:15px}
+}

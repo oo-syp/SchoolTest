@@ -186,8 +186,11 @@
             if (ok) api("POST", "/api/runs/" + R.id + "/retake", { student_id: s.student_id }).then(load).catch(A.err);
           });
         } }, "↻"));
-        if (s.attempt_id) acts.appendChild(R.kind === "psy" ? (s.status === "finished" ? h("a", { class: "btn sm", href: "#/psyres/" + s.attempt_id }, t("Результат")) : null) :
-          h("a", { class: "btn sm", href: "#/attempt/" + s.attempt_id }, t("Ответы")));
+        if (s.attempt_id) {
+          var link = R.kind === "psy" ? (s.status === "finished" ? h("a", { class: "btn sm", href: "#/psyres/" + s.attempt_id }, t("Результат")) : null) :
+            h("a", { class: "btn sm", href: "#/attempt/" + s.attempt_id }, t("Ответы"));
+          if (link) acts.appendChild(link);
+        }
         var mark = s.status === "finished" ? (s.pending ? h("span", { class: "pill warn" }, t("на проверке")) : h("span", { class: "mark" }, s.mark || "")) : "";
         var tr = h("tr", { class: s.waiting ? "wait" : null },
           h("td", { class: "num" }, String(i + 1)), h("td", null, h("a", { href: (R.kind === "psy" ? "#/psystudent/" : "#/student/") + s.student_id }, s.name),

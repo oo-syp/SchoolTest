@@ -64,11 +64,11 @@
     var search = h("input", { type: "search", placeholder: t("Поиск по названию или предмету"), style: { minWidth: "260px" } });
     var own = A.select([["all", t("Все доступные")], ["mine", t("Только мои")], ["shared", t("Общие (других учителей)")]], "all");
     var list = h("div");
-    var side = h("div", { class: "card", style: { minWidth: "200px" } });
+    var side = h("div", { class: "card fside", style: { minWidth: "200px" } });
     var curFolder = "all";   // all | null(корень) | fav | <id>
     box.appendChild(h("div", { class: "bar" }, search, own, h("div", { class: "sp" }),
       h("a", { href: arch ? "#/tests" : "#/tests?archived=1" }, arch ? t("\u2190 К действующим тестам") : t("Архив"))));
-    box.appendChild(h("div", { style: { display: "flex", gap: "16px", alignItems: "flex-start" } }, side, h("div", { style: { flex: "1", minWidth: 0 } }, list)));
+    box.appendChild(h("div", { class: "twrap" }, side, h("div", { style: { flex: "1", minWidth: 0 } }, list)));
     return Promise.all([api("GET", "/api/tests" + (arch ? "?archived=1" : "")), api("GET", "/api/folders?kind=test"), api("GET", "/api/favorites?kind=test")])
       .then(function (res) {
       var tests = res[0], folderTree = res[1].tree, rootCount = res[1].root_count, favSet = {};
@@ -86,6 +86,77 @@
           (n.children || []).forEach(function (c) { node(c, depth + 1); });
         }
         folderTree.forEach(function (n) { node(n, 0); });
+        if (A.isAdmin()) {
+          side.appendChild(h("button", { class: "sm fmanage", title: t("Переименовать, переместить или удалить папки"), onclick: manageFolders },
+            ICO.ico("gear", "mr"), t("Управление папками")));
+        }
+      }
+
+      function reloadFolders() {
+        return api("GET", "/api/folders?kind=test").then(function (r) {
+          folderTree = r.tree; rootCount = r.root_count;
+          var ids = flattenFolders(folderTree).map(function (f) { return f.id; });
+          if (curFolder && curFolder !== "all" && curFolder !== "fav" && ids.indexOf(curFolder) < 0) curFolder = "all";
+          return api("GET", "/api/tests" + (arch ? "?archived=1" : ""));
+        }).then(function (ts) { tests = ts; drawSide(); draw(); });
+      }
+
+      /* управление папками (администратор): переименовать, переместить, удалить */
+      function manageFolders() {
+        var changed = false;
+        var list = h("div", { class: "fm-list" });
+        var body = h("div", null,
+          h("div", { class: "muted small", style: { marginBottom: "8px" } },
+            t("При удалении папки тесты не удаляются: они переходят в корневую папку, а вложенные папки поднимаются на уровень выше.")),
+          list);
+        function fill(tree) {
+          list.innerHTML = "";
+          var flat = flattenFolders(tree);
+          if (!flat.length) list.appendChild(h("div", { class: "muted" }, t("Папок пока нет.")));
+          flat.forEach(function (f) {
+            list.appendChild(h("div", { class: "fm-row", style: { paddingLeft: (f.depth * 16) + "px" } },
+              h("span", { class: "fm-name" }, ICO.ico("folder", "mr"), f.name, h("span", { class: "muted small" }, " (" + f.count + ")")),
+              h("button", { class: "sm", title: t("Переименовать"), onclick: function () { rename(f); } }, ICO.ico("pen", "mr"), t("Переименовать")),
+              h("button", { class: "sm", title: t("Переместить"), onclick: function () { move(f, tree); } }, ICO.ico("folder-open", "mr"), t("Переместить")),
+              h("button", { class: "sm danger", title: t("Удалить"), onclick: function () { remove(f); } }, ICO.ico("trash-can", "mr"), t("Удалить"))));
+          });
+        }
+        function refresh() {
+          return api("GET", "/api/folders?kind=test").then(function (r) { changed = true; fill(r.tree); });
+        }
+        function rename(f) {
+          var inp = h("input", { type: "text", value: f.name });
+          ST.modal(t("Переименовать папку"), A.field(t("Название"), inp, "wide"),
+            [{ text: t("Отмена"), value: null }, { text: t("Сохранить"), value: 1, cls: "pri" }]).then(function (v) {
+            if (!v || !inp.value.trim()) return;
+            api("PUT", "/api/folders/" + f.id, { name: inp.value.trim() }).then(refresh).catch(A.err);
+          });
+        }
+        function move(f, tree) {
+          var banned = {};
+          (function walk(nodes, on) {
+            nodes.forEach(function (n) { var b = on || n.id === f.id; if (b) banned[n.id] = true; walk(n.children || [], b); });
+          })(tree, false);
+          var sel = h("select", null, h("option", { value: "" }, t("— Корневая папка —")),
+            flattenFolders(tree).filter(function (x) { return !banned[x.id]; }).map(function (x) {
+              return h("option", { value: x.id }, new Array(x.depth + 1).join("— ") + x.name); }));
+          ST.modal(t("Переместить папку"), A.field(t("Новое расположение"), sel, "wide"),
+            [{ text: t("Отмена"), value: null }, { text: t("Переместить"), value: 1, cls: "pri" }]).then(function (v) {
+            if (!v) return;
+            api("PUT", "/api/folders/" + f.id, { parent_id: sel.value ? +sel.value : null }).then(refresh).catch(A.err);
+          });
+        }
+        function remove(f) {
+          ST.confirm(t("Удалить папку?"), ST.tf("Папка «{0}» будет удалена. Тесты из неё не удаляются: они перейдут в корневую папку.", f.name),
+            t("Удалить"), true).then(function (ok) {
+            if (!ok) return;
+            api("DELETE", "/api/folders/" + f.id).then(refresh).catch(A.err);
+          });
+        }
+        fill(folderTree);
+        ST.modal(t("Управление папками"), body, [{ text: t("Закрыть"), value: 1, cls: "pri" }], true).then(function () {
+          if (changed) reloadFolders().catch(A.err);
+        });
       }
 
       function draw() {

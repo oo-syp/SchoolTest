@@ -232,3 +232,7 @@ body{background-image:none}
 
 .apr-seg{display:flex;flex-wrap:wrap;gap:8px}
 .apr-seg button{min-width:140px}
+
+/* варианты ответов у ученика: цвет текста задаётся явно, чтобы он не терялся в тёмной теме */
+:root .psy-opt,:root .opt,:root .mrow,:root .ocard,:root .ccard{color:var(--ink)}
+:root .psy-opt:not(.on):not(.right):not(.wrong),:root .opt:not(.on):not(.right):not(.wrong){background:var(--card)}
