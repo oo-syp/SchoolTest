@@ -194,7 +194,8 @@
         var mark = s.status === "finished" ? (s.pending ? h("span", { class: "pill warn" }, t("на проверке")) : h("span", { class: "mark" }, s.mark || "")) : "";
         var tr = h("tr", { class: s.waiting ? "wait" : null },
           h("td", { class: "num" }, String(i + 1)), h("td", null, h("a", { href: (R.kind === "psy" ? "#/psystudent/" : "#/student/") + s.student_id }, s.name),
-            s.waiting ? h("div", { class: "small warn" }, t("Просит продолжить на другом устройстве")) : null),
+            s.waiting ? h("div", { class: "small warn" }, t("Просит продолжить на другом устройстве")) : null,
+            s.pc ? h("div", { class: "small muted", title: t("Компьютер ученика") }, ICO.ico("display", "mr"), s.pc) : null),
           h("td", null, status), h("td", null, prog),
           h("td", { class: "num" }, s.time_left != null ? ST.fmtTime(s.time_left) : ""),
           h("td", { class: "num" }, s.focus_lost ? h("span", { class: "pill " + (s.focus_lost > 2 ? "bad" : "warn") }, String(s.focus_lost)) : ""),

@@ -3,13 +3,14 @@
 (function () {
   var h = ST.h, t = ST.t, api = ST.api;
 
-  var TYPE_NAMES = { single: t("Один вариант"), multi: t("Несколько вариантов"), likert: t("Шкала"), open: t("Открытый ответ") };
+  var TYPE_NAMES = { single: t("Один вариант"), multi: t("Несколько вариантов"), likert: t("Шкала"), rating: t("Таблица оценок"), open: t("Открытый ответ") };
   var AUD_NAMES = { class: t("Учащиеся по списку класса"), anon: t("Анонимно по коду"), staff: t("Педагоги") };
 
   /* ---------------- список анкет ---------------- */
   A.route("surveys", function (box) {
     A.head(box, t("Анкеты"), t("Конструктор анкет: вопросы с вариантами, шкалой или открытым ответом, без баллов."),
-      [h("button", { class: "pri", onclick: newSurvey }, "＋ " + t("Создать анкету"))]);
+      [h("button", { class: "pri", onclick: newSurvey }, "＋ " + t("Создать анкету")),
+       h("button", { onclick: fromTemplate }, ICO.ico("file-lines", "mr"), t("Из шаблона"))]);
     var list = h("div");
     box.appendChild(list);
     return api("GET", "/api/surveys").then(function (r) {
@@ -33,6 +34,22 @@
     });
   }
 
+  /* готовые анкеты (1.7.4) */
+  function fromTemplate() {
+    api("GET", "/api/survey_templates").then(function (r) {
+      var sel = A.select(r.items.map(function (x) { return [x.key, x.title + " (" + ST.tf("вопросов: {0}", x.questions) + ")"]; }), r.items[0] && r.items[0].key);
+      var info = h("div", { class: "muted small", style: { marginTop: "6px" } });
+      function sync() { var x = r.items.filter(function (i) { return i.key === sel.value; })[0]; info.textContent = x ? x.author : ""; }
+      sel.addEventListener("change", sync); sync();
+      ST.modal(t("Анкета из шаблона"), h("div", null, A.field(t("Шаблон"), sel, "wide"), info,
+        h("p", { class: "muted small" }, t("Будет создана обычная анкета: её можно изменить перед проведением."))),
+        [{ text: t("Отмена"), value: null }, { text: t("Создать"), value: 1, cls: "pri" }]).then(function (v) {
+        if (!v) return;
+        api("POST", "/api/survey_templates/" + sel.value).then(function (x) { A.go("#/survey/" + x.id); }).catch(A.err);
+      });
+    }).catch(A.err);
+  }
+
   /* ---------------- вопрос: редактор ---------------- */
   function questionEditor(existing) {
     var qtype = h("select", null, Object.keys(TYPE_NAMES).map(function (k) { return h("option", { value: k }, TYPE_NAMES[k]); }));
@@ -40,21 +57,45 @@
     var text = h("textarea", { rows: 2, style: { width: "100%" } }, (existing && existing.text) || "");
     var opts = h("textarea", { rows: 4, style: { width: "100%" }, placeholder: t("По одному варианту в строке") },
       existing && existing.options ? existing.options.map(function (o) { return o.text; }).join("\n") : "");
-    var optsRow = h("div", null, A.field(t("Варианты ответа"), opts, "wide"),
-      h("div", { class: "muted small" }, t("Для шкалы можно оставить пустым — будет стандартная 5-балльная шкала согласия.")));
-    function syncOpts() { optsRow.style.display = qtype.value === "open" ? "none" : ""; }
+    var prm = (existing && existing.params) || {};
+    var optsLabel = h("span", null, t("Варианты ответа"));
+    var optsHint = h("div", { class: "muted small" });
+    var optsRow = h("div", null, h("label", { class: "f wide" }, optsLabel, opts), optsHint);
+    // 1.7.4: «не больше N вариантов», «Другое» со своим ответом, шкала таблицы оценок
+    var maxN = h("input", { type: "number", min: 0, max: 50, value: prm.max && existing && existing.type === "multi" ? prm.max : "", style: { width: "90px" }, placeholder: t("без огр.") });
+    var maxRow = A.field(t("Можно выбрать не больше"), maxN);
+    var other = h("input", { type: "checkbox" });
+    other.checked = !!prm.other;
+    var otherRow = h("label", { class: "chk" }, other, h("span", null, t("Вариант «Другое» с полем для своего ответа")));
+    var rMin = h("input", { type: "number", min: 0, max: 99, value: existing && existing.type === "rating" ? prm.min : 1, style: { width: "80px" } });
+    var rMax = h("input", { type: "number", min: 1, max: 100, value: existing && existing.type === "rating" ? prm.max : 10, style: { width: "80px" } });
+    var rateRow = h("div", { style: { display: "flex", gap: "12px", flexWrap: "wrap" } }, A.field(t("Оценка от"), rMin), A.field(t("до"), rMax));
+    function syncOpts() {
+      var ty = qtype.value;
+      optsRow.style.display = ty === "open" ? "none" : "";
+      optsLabel.textContent = ty === "rating" ? t("Что оценивается (по одной строке)") : t("Варианты ответа");
+      optsHint.textContent = ty === "likert" ? t("Для шкалы можно оставить пустым — будет стандартная 5-балльная шкала согласия.") :
+        ty === "rating" ? t("Респондент ставит каждой строке оценку по шкале, например от 1 до 10.") : "";
+      maxRow.style.display = ty === "multi" ? "" : "none";
+      otherRow.style.display = ty === "single" || ty === "multi" ? "" : "none";
+      rateRow.style.display = ty === "rating" ? "" : "none";
+    }
     qtype.addEventListener("change", syncOpts);
     syncOpts();
     var required = h("input", { type: "checkbox" });
     required.checked = !existing || existing.required !== false;
     var body = h("div", { class: "form" }, A.field(t("Тип вопроса"), qtype, "wide"), A.field(t("Текст вопроса"), text, "wide"),
-      optsRow, h("label", { class: "chk" }, required, h("span", null, t("Обязательный вопрос"))));
+      optsRow, maxRow, otherRow, rateRow, h("label", { class: "chk" }, required, h("span", null, t("Обязательный вопрос"))));
     return ST.modal(existing ? t("Изменить вопрос") : t("Новый вопрос"), body,
       [{ text: t("Отмена"), value: null }, { text: t("Сохранить"), value: 1, cls: "pri" }]).then(function (v) {
       if (!v) return undefined;
       if (!text.value.trim()) { ST.toast(t("Укажите текст вопроса"), true); return undefined; }
       var options = opts.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
-      return { type: qtype.value, text: text.value.trim(), options: options, required: required.checked };
+      var params = {};
+      if (qtype.value === "multi" && +maxN.value > 0) params.max = +maxN.value;
+      if ((qtype.value === "single" || qtype.value === "multi") && other.checked) params.other = true;
+      if (qtype.value === "rating") { params.min = +rMin.value; params.max = +rMax.value; }
+      return { type: qtype.value, text: text.value.trim(), options: options, required: required.checked, params: params };
     });
   }
 
@@ -82,7 +123,10 @@
         qbox.appendChild(h("h2", { style: { marginTop: 0 } }, t("Вопросы")));
         s.items.forEach(function (q, i) {
           qbox.appendChild(h("div", { class: "qrow", style: { padding: "8px 0", borderBottom: "1px solid var(--line)" } },
-            h("div", null, h("b", null, (i + 1) + ". " + q.text), " ", h("span", { class: "pill" }, TYPE_NAMES[q.type])),
+            h("div", null, h("b", null, (i + 1) + ". " + q.text), " ", h("span", { class: "pill" }, TYPE_NAMES[q.type]),
+              q.params && q.params.max && q.type === "multi" ? h("span", { class: "pill" }, ST.tf("не больше {0}", q.params.max)) : null,
+              q.type === "rating" ? h("span", { class: "pill" }, (q.params.min) + "–" + (q.params.max)) : null,
+              q.params && q.params.other ? h("span", { class: "pill" }, t("+ «Другое»")) : null),
             q.options && q.options.length ? h("div", { class: "muted small" }, q.options.map(function (o) { return o.text; }).join(" · ")) : null,
             h("div", { class: "acts" },
               h("button", { class: "sm", onclick: function () {
@@ -146,9 +190,19 @@
     api("GET", "/api/survey_runs/" + rid).then(function (r) {
       var body = h("div", null, h("p", null, ST.tf("Всего ответов: {0}", r.total)));
       r.report.forEach(function (item) {
-        body.appendChild(h("div", { style: { margin: "10px 0" } }, h("b", null, item.question.text),
-          item.counts ? h("ul", null, item.counts.map(function (c) { return h("li", null, c.option + ": " + c.n); })) :
-            h("ul", null, (item.texts || []).map(function (x) { return h("li", null, x); }))));
+        var part;
+        if (item.ratings) {
+          part = A.table([t("Строка"), t("Ответов"), ST.tf("Среднее ({0}–{1})", item.min, item.max)], item.ratings.map(function (x) {
+            return [x.option, String(x.n), x.avg == null ? "—" : A.num(x.avg)];
+          }));
+        } else if (item.counts) {
+          part = h("div", null, h("ul", null, item.counts.map(function (c) { return h("li", null, c.option + ": " + c.n); })),
+            item.texts && item.texts.length ? h("div", { class: "muted small" }, t("Свои ответы («Другое»):"),
+              h("ul", null, item.texts.map(function (x) { return h("li", null, x); }))) : null);
+        } else {
+          part = h("ul", null, (item.texts || []).map(function (x) { return h("li", null, x); }));
+        }
+        body.appendChild(h("div", { style: { margin: "10px 0" } }, h("b", null, item.question.text), part));
       });
       ST.modal(t("Результаты анкеты"), body, [{ text: t("Закрыть"), value: null }], true);
     }).catch(A.err);

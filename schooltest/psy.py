@@ -17,7 +17,7 @@
 Источники ключей — материалы, приложенные к заданию (в т. ч. «Сборник психологических тестов.
 Часть I» / сост. Е. Е. Миронова, 2005), и справка пакета «Профиль 2.0» РЦПОМ.
 """
-from . import psy_more, psy_socio, psy_shtur, psy_add
+from . import psy_more, psy_socio, psy_shtur, psy_add, psy_174
 
 YES_NO = [{"id": "y", "text": "Да"}, {"id": "n", "text": "Нет"}]
 KI_OPTIONS = [{"id": "2", "text": "Очень нравится (++)"}, {"id": "1", "text": "Нравится (+)"},
@@ -413,9 +413,9 @@ METHODS = {
         "count": 144, "answers": "++ / + / 0 / – / – –", "ask": [], "show_default": "profile",
     },
 }
-for _mod in (psy_more, psy_socio, psy_shtur, psy_add):
+for _mod in (psy_more, psy_socio, psy_shtur, psy_add, psy_174):
     METHODS.update(_mod.METHODS)
-METHOD_ORDER = (["ddo", "kos", "epi", "ki144"] + psy_more.ORDER + psy_socio.ORDER + psy_shtur.ORDER + psy_add.ORDER)
+METHOD_ORDER = (["ddo", "kos", "epi", "ki144"] + psy_more.ORDER + psy_socio.ORDER + psy_shtur.ORDER + psy_add.ORDER + psy_174.ORDER)
 BLOCK_ORDER = ["Профессиональная направленность", "Свойства личности", "Умственное развитие",
                "Эмоционально-волевая сфера", "Мотивация учения", "Отношения в школе", "Отношения в коллективе"]
 
@@ -435,6 +435,8 @@ def questions(mid, settings=None):
         return psy_shtur.questions(mid, settings)
     if mid in psy_add.METHODS:
         return psy_add.questions(mid)
+    if mid in psy_174.METHODS:
+        return psy_174.questions(mid)
     qs = []
     if mid == "ddo":
         for i, (a, b) in enumerate(DDO_PAIRS, 1):
@@ -452,7 +454,7 @@ def snapshot(mid, settings=None):
     settings = settings or {}
     m = METHODS[mid]
     st = {"shuffle_questions": False, "shuffle_options": False, "time_limit": 0, "free_nav": True,
-          "show_result": settings.get("show_result") or m["show_default"], "no_copy": False, "track_focus": False,
+          "show_result": "none" if m.get("private") else (settings.get("show_result") or m["show_default"]), "no_copy": False, "track_focus": False,
           "variants": 1, "scale": {"mode": "percent"}, "psy": mid, "ask": m["ask"]}
     for k in ("about", "form", "grade", "criteria", "picks", "negative", "roster"):
         if settings.get(k) is not None:
@@ -533,6 +535,8 @@ def score(mid, answers, extra=None, snap=None, manual=None):
         return psy_more.score(mid, ans, extra, res, settings)
     if mid in psy_add.METHODS:
         return psy_add.score(mid, ans, extra, res, settings)
+    if mid in psy_174.METHODS:
+        return psy_174.score(mid, ans, extra, res, settings)
     if mid == "ddo":
         for k in DDO_ORDER:
             name, keys = DDO_KEY[k]
@@ -657,6 +661,8 @@ def short_cells(res):
         return psy_shtur.short(res)
     if mid in psy_add.METHODS:
         return psy_add.short(res)
+    if mid in psy_174.METHODS:
+        return psy_174.short(res)
     if mid == "ddo":
         return ["%s %d" % (DDO_KEY[s["id"]][0].split("— ")[1][:6], s["value"]) for s in res["scales"]]
     if mid == "kos":
@@ -675,6 +681,8 @@ def table_headers(mid):
         return psy_shtur.headers(mid)
     if mid in psy_add.METHODS:
         return psy_add.headers(mid)
+    if mid in psy_174.METHODS:
+        return psy_174.headers(mid)
     if mid == "ddo":
         return ["П", "Т", "Ч", "З", "Х"]
     if mid == "kos":
@@ -696,6 +704,8 @@ def table_values(res):
         return psy_shtur.values(res)
     if mid in psy_add.METHODS:
         return psy_add.values(res)
+    if mid in psy_174.METHODS:
+        return psy_174.values(res)
     if mid == "kos":
         return ["%s (%s)" % (str(s["coef"]).replace(".", ","), KOS_LEVELS[s["mark"]]) for s in res["scales"]]
     if mid == "epi":

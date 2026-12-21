@@ -64,7 +64,10 @@
         .catch(function (e2) {
           if (e2.status === 404) {
             api("POST", "/api/sv/join", { code: c }).then(function (sv) { screenSurvey(c, sv); })
-              .catch(function () { err.textContent = e2.message; btn.disabled = false; });
+              .catch(function () {
+                api("POST", "/api/ex/join", { code: c }).then(function (ex) { screenExam(c, ex); })
+                  .catch(function () { err.textContent = e2.message; btn.disabled = false; });
+              });
           } else { err.textContent = e2.message; btn.disabled = false; }
         });
     } },
@@ -133,27 +136,79 @@
     sv.items.forEach(function (q) {
       var qid = String(q.id);
       var field;
+      var prm = q.params || {};
+      var hint = null;
       if (q.type === "open") {
         field = h("textarea", { rows: 3, style: { width: "100%" }, oninput: function (e) { answers[qid] = e.target.value; } });
+      } else if (q.type === "rating") {
+        // 1.7.4: таблица оценок — у каждой строки ряд кнопок от min до max
+        var lo = prm.min == null ? 1 : prm.min, hi = prm.max == null ? 10 : prm.max;
+        answers[qid] = {};
+        field = h("div", { class: "sv-rating" }, (q.options || []).map(function (o) {
+          var btns = [];
+          for (var v = lo; v <= hi; v++) {
+            (function (val) {
+              var b = h("button", { type: "button", class: "sv-r", "aria-pressed": "false", onclick: function () {
+                answers[qid][o.id] = val;
+                btns.forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+              } }, String(val));
+              btns.push(b);
+            })(v);
+          }
+          return h("div", { class: "sv-row" }, h("div", { class: "sv-lbl" }, o.text), h("div", { class: "sv-btns", role: "group", "aria-label": o.text }, btns));
+        }));
+        hint = h("div", { class: "muted small" }, ST.tf("Оценка от {0} до {1}", lo, hi));
       } else if (q.type === "multi") {
         var cur = [];
+        var boxes = [];
+        var otherCb = null, otherInp = null;
+        var limit = prm.max || 0;
+        var sync = function () {
+          var n = cur.length + (otherCb && otherCb.checked ? 1 : 0);
+          boxes.concat(otherCb ? [otherCb] : []).forEach(function (cb) { cb.disabled = !!limit && n >= limit && !cb.checked; });
+        };
         field = h("div", null, (q.options || []).map(function (o) {
           var cb = h("input", { type: "checkbox" });
+          boxes.push(cb);
           cb.addEventListener("change", function () {
             if (cb.checked) cur.push(o.id); else cur = cur.filter(function (x) { return x !== o.id; });
             answers[qid] = cur.slice();
+            sync();
           });
           return h("label", { class: "chk" }, cb, h("span", null, o.text));
         }));
+        if (prm.other) {
+          otherCb = h("input", { type: "checkbox" });
+          otherInp = h("input", { type: "text", placeholder: t("Свой вариант"), style: { flex: "1", minWidth: "160px" }, disabled: true,
+            oninput: function () { answers[qid + "_other"] = otherInp.value; } });
+          otherCb.addEventListener("change", function () {
+            otherInp.disabled = !otherCb.checked;
+            answers[qid + "_other"] = otherCb.checked ? otherInp.value : "";
+            if (otherCb.checked) otherInp.focus();
+            sync();
+          });
+          field.appendChild(h("label", { class: "chk", style: { alignItems: "center" } }, otherCb, h("span", null, t("Другое:")), otherInp));
+        }
+        if (limit) hint = h("div", { class: "muted small" }, ST.tf("Можно выбрать не больше {0}", limit));
       } else {
+        var radios = [];
         field = h("div", null, (q.options || []).map(function (o) {
           var rb = h("input", { type: "radio", name: "sq" + qid });
-          rb.addEventListener("change", function () { answers[qid] = o.id; });
+          radios.push(rb);
+          rb.addEventListener("change", function () { answers[qid] = o.id; answers[qid + "_other"] = ""; if (oInp) oInp.disabled = true; });
           return h("label", { class: "chk" }, rb, h("span", null, o.text));
         }));
+        var oInp = null;
+        if (prm.other) {
+          var orb = h("input", { type: "radio", name: "sq" + qid });
+          oInp = h("input", { type: "text", placeholder: t("Свой вариант"), style: { flex: "1", minWidth: "160px" }, disabled: true,
+            oninput: function () { answers[qid + "_other"] = oInp.value; } });
+          orb.addEventListener("change", function () { delete answers[qid]; oInp.disabled = false; oInp.focus(); answers[qid + "_other"] = oInp.value; });
+          field.appendChild(h("label", { class: "chk", style: { alignItems: "center" } }, orb, h("span", null, t("Другое:")), oInp));
+        }
       }
       qlist.appendChild(h("div", { class: "qcard" }, h("div", { class: "rvhead" }, h("b", null, q.text),
-        q.required ? h("span", { class: "pill" }, t("обязательно")) : null), field));
+        q.required ? h("span", { class: "pill" }, t("обязательно")) : null), hint, field));
     });
     var btn = h("button", { class: "pri", onclick: function () {
       btn.disabled = true;
@@ -177,6 +232,197 @@
     app.appendChild(h("div", { class: "wrap" }, h("div", { class: "result" }, h("h1", null, t("Спасибо!")),
       h("p", null, t("Ваши ответы сохранены.")),
       h("p", null, h("button", { onclick: function () { screenCode(); } }, t("Выйти"))))));
+  }
+
+  /* ---------------- подготовка к ЦЭ/ЦТ: онлайн-бланк ответов (1.7.2) ---------------- */
+  function screenExam(code, ex) {
+    clearTimers();
+    rerender = function () { screenExam(code, ex); };
+    var chosen = null;
+    var nameInput = h("input", { type: "text", placeholder: t("Фамилия Имя"), style: { width: "100%", maxWidth: "340px" } });
+    var err = h("div", { class: "err", role: "alert" });
+    var head = h("div", { class: "who-head" }, h("h1", null, ex.title, ex.variant_no ? h("span", { class: "varbadge" }, t("Вариант") + " " + ex.variant_no) : null),
+      h("div", { class: "muted" }, (ex.subject_num ? ex.subject_num + " · " : "") + (ex.subject_name || "")));
+
+    function pickScreen() {
+      var q = h("input", { type: "search", class: "search", placeholder: t("Найти себя в списке") });
+      var grid = h("div", { class: "studs" });
+      function draw() {
+        grid.innerHTML = "";
+        var f = q.value.trim().toLowerCase();
+        ex.students.filter(function (s) { return !f || s.name.toLowerCase().indexOf(f) >= 0; }).forEach(function (s) {
+          grid.appendChild(h("button", { type: "button", disabled: s.done || null, onclick: function () { chosen = s; blankScreen(); } },
+            s.name + (s.done ? " — " + t("сдано") : "")));
+        });
+      }
+      q.addEventListener("input", draw); draw();
+      app.innerHTML = "";
+      app.appendChild(topbar(h("button", { class: "sm", onclick: function () { screenCode(); } }, "← " + t("Другой код"))));
+      app.appendChild(h("div", { class: "wrap" }, head, ex.class_fixed ? h("div", null, h("h2", null, t("Выберите себя")), q, grid) :
+        h("div", null, h("h2", null, t("Ваше имя")), nameInput,
+          h("p", null, h("button", { class: "pri", onclick: function () {
+            if (!nameInput.value.trim()) { ST.toast(t("Введите фамилию и имя"), true); return; }
+            chosen = { id: null, name: nameInput.value.trim() }; blankScreen(); } }, t("Далее"))))));
+    }
+
+    function blankScreen() {
+      var blank = ExamBlank.build({ na: ex.a_count, nb: ex.b_count });
+      var send = h("button", { class: "pri", type: "button", onclick: function () {
+        ST.confirm(t("Отправить бланк?"), t("После отправки изменить ответы самостоятельно нельзя."), t("Отправить")).then(function (ok) {
+          if (!ok) return;
+          send.disabled = true;
+          api("POST", "/api/ex/" + ex.run_id + "/submit", { student_id: chosen.id, name: chosen.name, blank: blank.get() })
+            .then(function (r) { doneScreen(r); })
+            .catch(function (e) { err.textContent = e.message; send.disabled = false; });
+        });
+      } }, t("Отправить ответы"));
+      app.innerHTML = "";
+      app.appendChild(topbar());
+      app.appendChild(h("div", { class: "wrap" }, head, h("div", { class: "muted" }, chosen.name), blank.el,
+        h("div", { class: "xb-bar" }, send, err)));
+      window.scrollTo(0, 0);
+    }
+
+    function doneScreen(r) {
+      var body = [h("h1", null, t("Ответы приняты"))];
+      if (r.show === "none") body.push(h("p", null, t("Результат покажет учитель.")));
+      else {
+        body.push(h("div", { class: "xr-score" }, r.primary + " / " + r.max), h("div", { class: "muted" }, t("первичный балл") +
+          " · " + t("часть А") + ": " + r.a + ", " + t("часть В") + ": " + r.b));
+        if (r.test !== null && r.test !== undefined) body.push(h("p", null, t("Тестовый балл") + ": ", h("b", null, String(r.test))));
+        if (r.show === "full" && r.items) {
+          body.push(h("h3", null, t("Разбор по заданиям")));
+          body.push(h("div", { class: "xr-items" }, r.items.filter(function (i) { return i.keyed; }).map(function (i) {
+            var cls = i.pts === i.max ? "ok" : (i.pts > 0 ? "half" : "bad");
+            var given = Array.isArray(i.given) ? i.given.join(", ") : i.given;
+            var key = Array.isArray(i.key) ? i.key.join(", ") : i.key;
+            return h("div", { class: "xr-it " + cls }, h("b", null, i.t + ": " + i.pts + "/" + i.max),
+              h("div", { class: "muted" }, t("ваш ответ") + ": " + (given || "—")), i.pts === i.max ? null : h("div", null, t("верно") + ": " + key));
+          })));
+        }
+      }
+      body.push(h("p", { style: { marginTop: "18px" } }, h("button", { onclick: function () { screenCode(); } }, t("Выйти"))));
+      app.innerHTML = "";
+      app.appendChild(topbar());
+      app.appendChild(h("div", { class: "wrap" }, h("div", { class: "result" }, body)));
+    }
+    pickScreen();
+  }
+
+  /* ---------------- взаимопроверка ---------------- */
+  function screenPeer(aid) {
+    clearTimers();
+    rerender = function () { screenPeer(aid); };
+    app.innerHTML = "";
+    app.appendChild(topbar(h("button", { class: "sm", onclick: function () { screenResult(); } }, "← " + t("К результату"))));
+    var box = h("div", { class: "wrap" }, h("h1", null, t("Взаимопроверка")),
+      h("div", { class: "muted" }, t("Работы анонимны. Оценивайте честно по критериям: завышенные «всем максимум» оценки не учитываются.")));
+    app.appendChild(box);
+    api("GET", "/api/s/a/" + aid + "/peer").then(function (r) {
+      if (!r.items.length) {
+        box.appendChild(h("div", { class: "card" }, t("Пока нет работ для проверки — одноклассники ещё не сдали. Загляните позже."),
+          h("p", null, h("button", { onclick: function () { screenPeer(aid); } }, t("Обновить")))));
+        return;
+      }
+      r.items.forEach(function (it, n) {
+        var card = h("div", { class: "qcard" }, h("div", { class: "rvhead" }, h("b", null, ST.tf("Работа {0}", n + 1)),
+          it.done ? h("span", { class: "pill ok" }, "✓ " + t("оценено")) : null),
+          h("div", { class: "muted small" }, t("Задание:")), h("div", { class: "qtext", html: ST.fmt(it.task) }),
+          h("div", { class: "muted small" }, t("Работа одноклассника:")), h("div", { class: "answer-box" }, it.work || "—"));
+        var vals = it.scores || {};
+        if (!it.done) {
+          it.rubric.forEach(function (c) {
+            var rg = h("input", { type: "range", min: 0, max: c.max, step: "0.5", value: vals[c.id] != null ? vals[c.id] : 0 });
+            var lab = h("b", null, String(vals[c.id] != null ? vals[c.id] : 0));
+            vals[c.id] = +rg.value;
+            rg.addEventListener("input", function () { vals[c.id] = +rg.value; lab.textContent = rg.value; });
+            card.appendChild(h("div", { class: "bar" }, h("span", { style: { minWidth: "170px" } }, c.title), rg, lab, h("span", { class: "muted small" }, "/ " + c.max)));
+          });
+          card.appendChild(h("button", { class: "pri", onclick: function (e) {
+            e.target.disabled = true;
+            api("PUT", "/api/s/a/" + aid + "/peer/" + it.id, { scores: vals }).then(function () { ST.toast(t("Оценка сохранена")); screenPeer(aid); })
+              .catch(function (er) { e.target.disabled = false; ST.toast(er.message, true); });
+          } }, t("Отправить оценку")));
+        } else {
+          it.rubric.forEach(function (c) { card.appendChild(h("div", { class: "small" }, c.title + ": " + (vals[c.id] != null ? vals[c.id] : "—") + " / " + c.max)); });
+        }
+        box.appendChild(card);
+      });
+    }).catch(function (e) { box.appendChild(h("div", { class: "err" }, e.message)); });
+  }
+
+  /* ---------------- блиц-опрос ---------------- */
+  function screenBlitz(st0) {
+    clearTimers();
+    var aid = st0.attempt_id, B = null, at = 0, sentFor = null, sel = [], lastKey = null;
+    rerender = function () { screenBlitz(st0); };
+    var box = h("div", { class: "wrap blitz" });
+    app.innerHTML = "";
+    app.appendChild(topbar());
+    app.appendChild(box);
+    function send(resp) {
+      if (sentFor === B.q.id) return;
+      sentFor = B.q.id;
+      api("PUT", "/api/s/blitz/" + aid + "/answer", { qid: B.q.id, response: resp }).then(poll).catch(function (e) { sentFor = null; ST.toast(e.message, true); });
+    }
+    function left() { return Math.max(0, (B.left || 0) - (Date.now() - at) / 1000); }
+    function draw() {
+      if (!B) return;
+      var key = [B.phase, B.i, B.my != null, B.my_ok].join("|");
+      if (B.phase === "question" && key === lastKey && !B.my) { var tm = box.querySelector(".btimer"); if (tm) tm.textContent = Math.ceil(left()); return; }
+      lastKey = key;
+      box.innerHTML = "";
+      var me = B.me ? h("div", { class: "muted" }, ST.tf("Очки: {0} · место {1} из {2}", B.me.score, B.me.place, B.me.of)) : null;
+      if (B.phase === "lobby" || B.phase === "countdown") {
+        box.appendChild(h("div", { class: "wait" }, h("div", { class: "spin" }), h("h1", null, B.phase === "lobby" ? t("Ждём начала игры") : t("Приготовьтесь!")),
+          h("p", null, B.student + ". " + t("Смотрите на общий экран."))));
+      } else if (B.phase === "done") {
+        box.appendChild(h("div", { class: "result" }, h("h1", null, t("Игра окончена")), me,
+          h("p", null, h("button", { class: "pri", onclick: function () { loadState(aid); } }, t("Мой результат")))));
+      } else {
+        var q = B.q, rev = B.phase === "reveal";
+        box.appendChild(h("div", { class: "bhead" }, h("span", { class: "muted" }, (B.i + 1) + " / " + B.n), h("span", { class: "btimer" }, rev ? "" : Math.ceil(left()))));
+        box.appendChild(h("div", { class: "qtext", html: ST.fmt(q.text) }));
+        if (rev) {
+          box.appendChild(h("div", { class: "bres " + (B.my_ok ? "ok" : "bad") }, B.my == null ? t("Вы не ответили") : B.my_ok ? "✓ " + t("Верно!") + " +" + B.my_points : "✗ " + t("Неверно")));
+          box.appendChild(me);
+        } else if (B.my != null) {
+          box.appendChild(h("div", { class: "bres" }, t("Ответ принят. Ждём остальных…")));
+        } else if (q.options) {
+          var multi = q.type === "multi";
+          sel = [];
+          var grid = h("div", { class: "bgrid" });
+          q.options.forEach(function (o, i) {
+            var b = h("button", { class: "bopt c" + (i % 6), type: "button" }, o.text);
+            b.addEventListener("click", function () {
+              if (!multi) return send({ choice: o.id });
+              var k = sel.indexOf(o.id);
+              if (k >= 0) sel.splice(k, 1); else sel.push(o.id);
+              b.classList.toggle("on", k < 0);
+            });
+            grid.appendChild(b);
+          });
+          box.appendChild(grid);
+          if (multi) box.appendChild(h("button", { class: "pri", onclick: function () { if (sel.length) send({ choices: sel.slice() }); } }, t("Ответить")));
+        } else {
+          var inp = h("input", { type: "text", autocomplete: "off", inputmode: q.type === "num" ? "decimal" : "text", style: { width: "100%", fontSize: "22px" } });
+          var go = function () { if (!inp.value.trim()) return; send(q.type === "num" ? { value: inp.value } : { fields: { [q.fields && q.fields[0] ? q.fields[0].id : "1"]: inp.value } }); };
+          inp.addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
+          box.appendChild(inp);
+          box.appendChild(h("button", { class: "pri", onclick: go }, t("Ответить")));
+        }
+      }
+    }
+    function poll() {
+      return api("GET", "/api/s/blitz/" + aid).then(function (r) {
+        B = r; at = Date.now();
+        if (r.attempt_status !== "active" && r.phase !== "done") { loadState(aid); return; }
+        draw();
+      }).catch(function (e) { if (e.status === 403 || e.status === 404) { store(null); screenCode(e.message); } });
+    }
+    poll();
+    tick = setInterval(draw, 250);
+    pingTimer = setInterval(poll, 1000);
   }
 
   /* ---------------- ожидание разрешения учителя ---------------- */
@@ -210,6 +456,7 @@
   function applyState(st) {
     if (st.status === "waiting") return screenWaiting(st.attempt_id, st.student);
     S = st;
+    if (st.blitz && st.status === "active") return screenBlitz(st);
     if (st.status !== "active") return screenResult();
     if (!st.free_nav) cur = st.cur;
     else if (cur >= st.total || cur < 0 || !S._seen) cur = st.cur || 0;
@@ -265,6 +512,8 @@
       case "single": return r.choice != null && r.choice !== "";
       case "multi": return !!(r.choices && r.choices.length);
       case "short": return Object.keys(r.fields || {}).some(function (k) { return String(r.fields[k]).trim(); });
+      case "num": return !!String(r.value || "").trim();
+      case "matrix": return Object.keys(r.cells || {}).some(function (k) { return (r.cells[k] || []).length; });
       case "match": return Object.keys(r.pairs || {}).some(function (k) { return r.pairs[k]; });
       case "order": case "chrono": return !!(r.order && r.order.length && r.touched);
       case "cloze": return Object.keys(r.blanks || {}).some(function (k) { return String(r.blanks[k]).trim(); });
@@ -299,6 +548,7 @@
     var langs = topbar().querySelector(".langs");
     var head = h("div", { class: "thead" }, h("div", { class: "thead-in" },
       h("div", null, h("div", { class: "ttl" }, S.title), h("div", { class: "stu" }, S.student)),
+      S.variant ? h("div", { class: "varbadge" }, t("Вариант") + " " + S.variant) : null,
       h("div", { class: "sp" }), saveEl, timerEl, langs,
       h("button", { class: "pri", onclick: askFinish }, S.psy ? t("Завершить") : t("Завершить тест"))));
     navEl = h("div", { class: "navq", role: "navigation", "aria-label": t("Вопросы") });
@@ -397,7 +647,7 @@
     for (var i = 0; i < S.total; i++) {
       (function (i) {
         var q = qAt(i);
-        var cls = (i === cur ? "cur" : "") + (q && isAnswered(q.id) ? " ans" : "");
+        var cls = (i === cur ? "cur" : "") + (q && isAnswered(q.id) ? " ans" : "") + (q && isDoubt(q.id) ? " dbt" : "");
         navEl.appendChild(h("button", { type: "button", class: cls.trim() || null, "aria-current": i === cur ? "step" : null,
                                         onclick: function () { go(i); } }, String(i + 1)));
       })(i);
@@ -416,7 +666,7 @@
       onChange: function (r) {
         S.responses[q.id] = r;
         markAnswered(q, r);
-        if (q.type !== "code") queueSave(q.id, r, q.type === "essay" || q.type === "short" || q.type === "cloze" ? 700 : 0);
+        if (q.type !== "code") queueSave(q.id, r, q.type === "essay" || q.type === "short" || q.type === "num" || q.type === "cloze" ? 700 : 0);
         updNavBtn(q);
         updFoot(q);
       },
@@ -439,6 +689,19 @@
       }
     });
     var foot = h("div", { class: "qfoot" });
+    var dbtBox = null;
+    if (S.doubt && !S.psy && q.type !== "code" && q.type !== "likert") {
+      var cb = h("input", { type: "checkbox" });
+      cb.checked = isDoubt(q.id);
+      cb.addEventListener("change", function () {
+        var r = JSON.parse(JSON.stringify(S.responses[q.id] || {}));
+        if (cb.checked) r.doubt = true; else delete r.doubt;
+        S.responses[q.id] = r;
+        queueSave(q.id, r, 0);
+        updNavBtn(q);
+      });
+      dbtBox = h("label", { class: "doubt" }, cb, h("span", null, "? " + t("Сомневаюсь в ответе")));
+    }
     if (S.psy) {
       var answeredAny = S.answered.length > 0;
       var si = secs() ? secInfo() : null;
@@ -454,7 +717,7 @@
     var card = h("div", { class: "qcard" + (q.type === "code" ? " code-wide" : "") },
       h("div", { class: "qnum" }, h("b", null, numTxt),
         h("span", null, secs() ? "" : t(ST.TYPE_NAMES[q.type] || ""))),
-      el, foot);
+      el, dbtBox, foot);
     body.appendChild(card);
     updFoot(q);
     window.scrollTo(0, 0);
@@ -464,8 +727,9 @@
     if (S.psy || secs()) { drawNav(); return; }
     if (!S.free_nav) return;
     var b = navEl.children[cur];
-    if (b) b.classList.toggle("ans", isAnswered(q.id));
+    if (b) { b.classList.toggle("ans", isAnswered(q.id)); b.classList.toggle("dbt", isDoubt(q.id)); }
   }
+  function isDoubt(qid) { var r = S.responses[qid]; return !!(r && r.doubt); }
 
   /* шаг вперёд/назад с учётом субтеста */
   function step(d) {
@@ -486,7 +750,7 @@
     foot.innerHTML = "";
     if (secs()) {
       var av = secList(), k = av.indexOf(cur), lastInSec = k >= av.length - 1;
-      foot.appendChild(h("button", { type: "button", disabled: k <= 0 || null, onclick: function () { step(-1); } }, "← " + t("Назад")));
+      foot.appendChild(h("button", { type: "button", disabled: k <= 0 || null, onclick: function () { step(-1); } }, t("Назад")));
       foot.appendChild(h("div", { class: "sp" }));
       foot.appendChild(h("button", { type: "button", class: "pri", onclick: function () { step(1); } },
         lastInSec ? t("Закончить субтест") + " →" : (isAnswered(q.id) ? t("Далее") + " →" : t("Пропустить") + " →")));
@@ -494,7 +758,7 @@
     }
     var last = cur >= S.total - 1;
     if (S.free_nav) {
-      foot.appendChild(h("button", { type: "button", disabled: cur === 0 || null, onclick: function () { go(cur - 1); } }, "← " + t("Назад")));
+      foot.appendChild(h("button", { type: "button", disabled: cur === 0 || null, onclick: function () { go(cur - 1); } }, t("Назад")));
       foot.appendChild(h("div", { class: "sp" }));
       if (!last) foot.appendChild(h("button", { type: "button", class: "pri", onclick: function () { go(cur + 1); } },
         isAnswered(q.id) ? t("Далее") + " →" : t("Пропустить") + " →"));
@@ -670,6 +934,7 @@
     var box = h("div", { class: "result" }, h("h1", null, S.psy ? t("Готово, спасибо!") : t("Тест завершён")), h("div", { class: "muted" }, S.title + " · " + S.student));
     if (S.psy) {
       if (r.psy) box.appendChild(h("div", { style: { textAlign: "left", marginTop: "14px" } }, ST.psyResult(r.psy)));
+      else if (r.private) box.appendChild(h("p", null, t("Ответы сохранены. Спасибо за участие!")));
       else box.appendChild(h("p", null, t("Ответы сохранены. Результаты обсудит с вами педагог-психолог.")));
     } else if (r.show === "none") {
       box.appendChild(h("p", null, t("Ответы сохранены. Результат сообщит учитель.")));
@@ -682,6 +947,7 @@
       if (r.percent != null) box.appendChild(h("div", { class: "muted" },
         ST.tf("Выполнено: {0} % · баллов: {1} из {2}", fmtNum(r.percent), fmtNum(r.score), fmtNum(r.max_score))));
     }
+    if (S.peer) box.appendChild(h("p", null, h("button", { class: "pri", onclick: function () { screenPeer(S.attempt_id); } }, "👥 " + t("Проверить работы одноклассников"))));
     box.appendChild(h("p", null, h("button", { onclick: function () { store(null); S = null; screenCode(); } }, t("Выйти"))));
     app.innerHTML = "";
     app.appendChild(topbar());
@@ -694,7 +960,8 @@
           frac >= 1 ? "✓ " + t("Верно") : frac > 0 ? "◐ " + t("Частично верно") : "✗ " + t("Неверно");
         var cls = frac == null ? "pill" : frac >= 1 ? "pill ok" : frac > 0 ? "pill warn" : "pill bad";
         rv.appendChild(h("div", { class: "qcard" },
-          h("div", { class: "rvhead" }, h("b", null, ST.tf("Вопрос {0}", i + 1)), status ? h("span", { class: cls }, status) : null),
+          h("div", { class: "rvhead" }, h("b", null, ST.tf("Вопрос {0}", i + 1)), status ? h("span", { class: cls }, status) : null,
+            q.response && q.response.doubt ? h("span", { class: "pill warn", title: t("Вы отметили, что сомневались") }, "? " + t("сомневались")) : null),
           ST.renderQuestion(q, q.response, { readonly: true, media: function (id) { return "/api/s/media/" + id + "?a=" + S.attempt_id; },
                                              review: { correct: q.correct, frac: q.frac, got: q.got, comment: q.comment } })));
       });

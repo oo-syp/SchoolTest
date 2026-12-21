@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """1.7.3: наблюдение за психодиагностикой, тёмная тема, папки тестов, справка, бланк ЦЭ/ЦТ."""
 import os
+import tempfile
 import sys
 import unittest
 
@@ -43,7 +44,7 @@ class V173(ApiTest):
             ps.fill("input", run["code"])
             ps.keyboard.press("Enter")
             ps.wait_for_timeout(800)
-            ps.screenshot(path="/tmp/claude-0/-home-claude/2b35a239-9e3b-533e-990b-4b426b786a6f/scratchpad/s1.png")
+            ps.screenshot(path=os.path.join(tempfile.gettempdir(), "s1.png"))
             ps.click("text=Ученик1 Иван")
             ps.wait_for_timeout(800)
             body = ps.inner_text("body")
@@ -77,7 +78,7 @@ class V173(ApiTest):
             ps.click("text=Да, начать"); ps.wait_for_selector(".psy-opt")
             cs = ps.evaluate("""() => { var b = document.querySelector('.psy-opt'); var c = getComputedStyle(b);
               return [c.backgroundColor, c.color, c.borderColor]; }""")
-            ps.screenshot(path="/tmp/claude-0/-home-claude/2b35a239-9e3b-533e-990b-4b426b786a6f/scratchpad/dark.png")
+            ps.screenshot(path=os.path.join(tempfile.gettempdir(), "dark.png"))
             br.close()
 
     def test_psy_monitor_no_error(self):
@@ -189,7 +190,7 @@ class V173(ApiTest):
             txt = p.inner_text(".tabs")
             self.assertNotIn("1.5", txt)
             self.assertIn("Подготовка к ЦЭ/ЦТ", txt)
-            p.screenshot(path="/tmp/claude-0/-home-claude/2b35a239-9e3b-533e-990b-4b426b786a6f/scratchpad/help.png")
+            p.screenshot(path=os.path.join(tempfile.gettempdir(), "help.png"))
             for i in range(len(tabs)):      # каждая вкладка открывается и содержит текст
                 p.query_selector_all(".tabs a")[i].click()
                 p.wait_for_timeout(250)
@@ -199,6 +200,8 @@ class V173(ApiTest):
         self.assertEqual(errors, [])
 
     def test_exam_sheet_blank(self):
+        if not sync_playwright:
+            self.skipTest("playwright не установлен")
         with sync_playwright() as pw:
             br = pw.chromium.launch(); pg = br.new_page(); pg.goto(self.base + "/teacher")
             pg.wait_for_function("window.ExamSheet")

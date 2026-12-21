@@ -7,28 +7,45 @@
   function flattenFolders(tree, depth, out) {
     out = out || [];
     (tree || []).forEach(function (n) {
-      out.push({ id: n.id, name: n.name, depth: depth || 0, count: n.count });
+      out.push({ id: n.id, name: n.name, depth: depth || 0, count: n.count, personal: !!n.personal, mine: !!n.mine,
+        owner_id: n.owner_id, owner_name: n.owner_name || "", can_manage: !!n.can_manage });
       flattenFolders(n.children, (depth || 0) + 1, out);
     });
     return out;
   }
 
+  /* подпись папки: личная — со значком замка, чужая личная (видит администратор) — с фамилией владельца */
+  function folderLabel(f) {
+    return f.name + (f.personal ? " (" + (f.mine ? t("личная") : t("личная") + ": " + f.owner_name) + ")" : "");
+  }
+  A.folderLabel = folderLabel;
+
   function folderPicker(curId) {
     return api("GET", "/api/folders?kind=test").then(function (r) {
       var flat = flattenFolders(r.tree);
       var sel = h("select", null, h("option", { value: "" }, t("— Корневая папка —")),
-        flat.map(function (f) { return h("option", { value: f.id }, new Array((f.depth || 0) + 1).join("— ") + f.name); }));
+        flat.map(function (f) { return h("option", { value: f.id }, new Array((f.depth || 0) + 1).join("— ") + folderLabel(f)); }));
       sel.value = curId || "";
+      var byId = {};
+      flat.forEach(function (f) { byId[f.id] = f; });
       var nameInput = h("input", { type: "text", placeholder: t("Название новой папки") });
+      var personal = h("input", { type: "checkbox" });
       var addBtn = h("button", { class: "sm" }, t("Добавить"));
       addBtn.addEventListener("click", function () {
         if (!nameInput.value.trim()) return;
-        api("POST", "/api/folders", { name: nameInput.value.trim(), parent_id: sel.value || null }).then(function (r2) {
-          sel.appendChild(h("option", { value: r2.id, selected: true }, nameInput.value.trim()));
+        var parent = byId[sel.value];
+        // новая папка создаётся внутри выбранной, если та подходит по виду (личная в личной, общая в общей)
+        var pid = parent && parent.personal === personal.checked && (!parent.personal || parent.mine) ? parent.id : null;
+        var name = nameInput.value.trim();
+        api("POST", "/api/folders", { name: name, parent_id: pid, personal: personal.checked }).then(function (r2) {
+          var f = { id: r2.id, name: name, personal: personal.checked, mine: true };
+          byId[r2.id] = f;
+          sel.appendChild(h("option", { value: r2.id, selected: true }, folderLabel(f)));
           nameInput.value = "";
         }).catch(A.err);
       });
-      var newRow = h("div", { style: { display: "flex", gap: "8px" } }, nameInput, addBtn);
+      var newRow = h("div", { style: { display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" } }, nameInput,
+        h("label", { class: "chk", title: t("Личную папку видите только вы (и администратор)") }, personal, " " + t("личная")), addBtn);
       var body = h("div", { class: "form" },
         A.field(t("Папка"), sel, "wide"),
         h("div", { class: "muted small", style: { margin: "6px 0" } }, t("или создайте новую:")),
@@ -82,14 +99,14 @@
           t("— Корневая папка —") + " (" + (rootCount || 0) + ")"));
         function node(n, depth) {
           side.appendChild(h("div", { class: "fnode" + (curFolder === n.id ? " on" : ""), style: { paddingLeft: (depth * 14 + 8) + "px" },
-            onclick: function () { curFolder = n.id; drawSide(); draw(); } }, ICO.ico("folder", "mr"), n.name + " (" + n.count + ")"));
+            title: n.personal ? (n.mine ? t("Личная папка: видите только вы и администратор") : t("Личная папка") + ": " + n.owner_name) : null,
+            onclick: function () { curFolder = n.id; drawSide(); draw(); } }, ICO.ico(n.personal ? "lock" : "folder", "mr"),
+            n.name + (n.personal && !n.mine ? " — " + n.owner_name : "") + " (" + n.count + ")"));
           (n.children || []).forEach(function (c) { node(c, depth + 1); });
         }
         folderTree.forEach(function (n) { node(n, 0); });
-        if (A.isAdmin()) {
-          side.appendChild(h("button", { class: "sm fmanage", title: t("Переименовать, переместить или удалить папки"), onclick: manageFolders },
-            ICO.ico("gear", "mr"), t("Управление папками")));
-        }
+        side.appendChild(h("button", { class: "sm fmanage", title: t("Создать, переименовать, переместить или удалить папки"), onclick: manageFolders },
+          ICO.ico("gear", "mr"), t("Управление папками")));
       }
 
       function reloadFolders() {
@@ -101,24 +118,37 @@
         }).then(function (ts) { tests = ts; drawSide(); draw(); });
       }
 
-      /* управление папками (администратор): переименовать, переместить, удалить */
+      /* управление папками (1.7.4): свои папки — владелец, любые — администратор; общие папки прежних версий — только администратор */
       function manageFolders() {
         var changed = false;
         var list = h("div", { class: "fm-list" });
+        var newName = h("input", { type: "text", placeholder: t("Название новой папки") });
+        var newPersonal = h("input", { type: "checkbox" });
+        var newBtn = h("button", { class: "sm pri", onclick: function () {
+          if (!newName.value.trim()) return;
+          api("POST", "/api/folders", { name: newName.value.trim(), personal: newPersonal.checked }).then(function () { newName.value = ""; return refresh(); }).catch(A.err);
+        } }, t("Создать папку"));
         var body = h("div", null,
+          h("div", { style: { display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap", marginBottom: "10px" } }, newName,
+            h("label", { class: "chk", title: t("Личную папку видите только вы (и администратор)") }, newPersonal, " " + t("личная")), newBtn),
           h("div", { class: "muted small", style: { marginBottom: "8px" } },
-            t("При удалении папки тесты не удаляются: они переходят в корневую папку, а вложенные папки поднимаются на уровень выше.")),
+            t("Общие папки видят все педагоги, личные — только владелец и администратор. Изменять папку может её владелец, а общие папки прежних версий — администратор. При удалении папки тесты не удаляются: они переходят в корневую папку, а вложенные папки поднимаются на уровень выше.")),
           list);
         function fill(tree) {
           list.innerHTML = "";
           var flat = flattenFolders(tree);
           if (!flat.length) list.appendChild(h("div", { class: "muted" }, t("Папок пока нет.")));
           flat.forEach(function (f) {
-            list.appendChild(h("div", { class: "fm-row", style: { paddingLeft: (f.depth * 16) + "px" } },
-              h("span", { class: "fm-name" }, ICO.ico("folder", "mr"), f.name, h("span", { class: "muted small" }, " (" + f.count + ")")),
-              h("button", { class: "sm", title: t("Переименовать"), onclick: function () { rename(f); } }, ICO.ico("pen", "mr"), t("Переименовать")),
-              h("button", { class: "sm", title: t("Переместить"), onclick: function () { move(f, tree); } }, ICO.ico("folder-open", "mr"), t("Переместить")),
-              h("button", { class: "sm danger", title: t("Удалить"), onclick: function () { remove(f); } }, ICO.ico("trash-can", "mr"), t("Удалить"))));
+            var row = h("div", { class: "fm-row", style: { paddingLeft: (f.depth * 16) + "px" } },
+              h("span", { class: "fm-name" }, ICO.ico(f.personal ? "lock" : "folder", "mr"), folderLabel(f), h("span", { class: "muted small" }, " (" + f.count + ")")));
+            if (f.can_manage) {
+              row.appendChild(h("button", { class: "sm", title: t("Переименовать"), onclick: function () { rename(f); } }, ICO.ico("pen", "mr"), t("Переименовать")));
+              row.appendChild(h("button", { class: "sm", title: t("Переместить"), onclick: function () { move(f, tree); } }, ICO.ico("folder-open", "mr"), t("Переместить")));
+              row.appendChild(h("button", { class: "sm danger", title: t("Удалить"), onclick: function () { remove(f); } }, ICO.ico("trash-can", "mr"), t("Удалить")));
+            } else {
+              row.appendChild(h("span", { class: "muted small" }, t("изменяет администратор")));
+            }
+            list.appendChild(row);
           });
         }
         function refresh() {
@@ -138,8 +168,11 @@
             nodes.forEach(function (n) { var b = on || n.id === f.id; if (b) banned[n.id] = true; walk(n.children || [], b); });
           })(tree, false);
           var sel = h("select", null, h("option", { value: "" }, t("— Корневая папка —")),
-            flattenFolders(tree).filter(function (x) { return !banned[x.id]; }).map(function (x) {
-              return h("option", { value: x.id }, new Array(x.depth + 1).join("— ") + x.name); }));
+            flattenFolders(tree).filter(function (x) {
+              // личная — только в личную того же владельца, общая — только в общую
+              return !banned[x.id] && x.personal === f.personal && (!f.personal || x.owner_id === f.owner_id);
+            }).map(function (x) {
+              return h("option", { value: x.id }, new Array(x.depth + 1).join("— ") + folderLabel(x)); }));
           ST.modal(t("Переместить папку"), A.field(t("Новое расположение"), sel, "wide"),
             [{ text: t("Отмена"), value: null }, { text: t("Переместить"), value: 1, cls: "pri" }]).then(function (v) {
             if (!v) return;

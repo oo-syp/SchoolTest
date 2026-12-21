@@ -6,7 +6,7 @@ import sqlite3
 import threading
 import time
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 SCHEMA = """
 PRAGMA foreign_keys = ON;
@@ -137,6 +137,8 @@ CREATE TABLE IF NOT EXISTS attempts (
     manual_mark TEXT,
     pending_manual INTEGER NOT NULL DEFAULT 0,
     paper INTEGER NOT NULL DEFAULT 0,
+    pc_ip TEXT,
+    pc_name TEXT,
     UNIQUE(run_id, student_id, num)
 );
 CREATE INDEX IF NOT EXISTS ix_attempts_run ON attempts(run_id);
@@ -201,7 +203,9 @@ CREATE TABLE IF NOT EXISTS folders (
     kind TEXT NOT NULL DEFAULT 'test',   -- test | psy
     name TEXT NOT NULL DEFAULT '',
     sort INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,   -- 1.7.4: кто создал (NULL — папки прежних версий)
+    personal INTEGER NOT NULL DEFAULT 0                         -- 1.7.4: 1 — личная, видна только владельцу и администратору
 );
 CREATE INDEX IF NOT EXISTS ix_folders_parent ON folders(parent_id);
 
@@ -276,10 +280,11 @@ CREATE TABLE IF NOT EXISTS survey_questions (
     id INTEGER PRIMARY KEY,
     survey_id INTEGER NOT NULL REFERENCES surveys(id) ON DELETE CASCADE,
     sort INTEGER NOT NULL DEFAULT 0,
-    type TEXT NOT NULL DEFAULT 'single',   -- single | multi | likert | open
+    type TEXT NOT NULL DEFAULT 'single',   -- single | multi | likert | open | rating (1.7.4)
     text TEXT NOT NULL DEFAULT '',
     options TEXT NOT NULL DEFAULT '[]',
-    required INTEGER NOT NULL DEFAULT 1
+    required INTEGER NOT NULL DEFAULT 1,
+    params TEXT NOT NULL DEFAULT '{}'     -- 1.7.4: max (не больше N вариантов), other («Другое»), min/max шкалы оценок
 );
 CREATE INDEX IF NOT EXISTS ix_survey_q ON survey_questions(survey_id, sort);
 
@@ -382,7 +387,12 @@ class Database(object):
                ("users", "roles", "TEXT NOT NULL DEFAULT ''"),
                ("answers", "rubric", "TEXT"),
                ("students", "left_date", "TEXT"),                  # 1.6: дата выбытия
-               ("students", "left_reason", "TEXT NOT NULL DEFAULT ''")]   # 1.5: дополнительные роли через запятую  # ok | suspect | blocked
+               ("students", "left_reason", "TEXT NOT NULL DEFAULT ''"),
+               ("folders", "owner_id", "INTEGER REFERENCES users(id) ON DELETE SET NULL"),   # 1.7.4: личные и общие папки
+               ("folders", "personal", "INTEGER NOT NULL DEFAULT 0"),
+               ("attempts", "pc_ip", "TEXT"),                     # 1.7.4: адрес и имя компьютера ученика
+               ("attempts", "pc_name", "TEXT"),
+               ("survey_questions", "params", "TEXT NOT NULL DEFAULT '{}'")]   # 1.7.4
         for table, col, decl in add:
             if col not in self._cols(table):
                 self.conn.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, col, decl))

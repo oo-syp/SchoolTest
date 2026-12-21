@@ -8,7 +8,7 @@ import re
 import time
 from collections import Counter
 
-from . import auth, psy as P, psy_more, psy_socio, psy_shtur, psy_add, xlsx, i18n
+from . import auth, psy as P, psy_more, psy_socio, psy_shtur, psy_add, psy_174, xlsx, i18n
 from . import attempts as A
 from .web import router, FileResponse, db, need, is_admin, fio, XLSX_CT
 
@@ -67,6 +67,8 @@ def api_psy_method(req, mid):
         m["sections"] = psy_shtur.sections()
     elif mid in psy_add.METHODS:
         m["key"] = psy_add.key_rows(mid)
+    elif mid in psy_174.METHODS:
+        m["key"] = psy_174.key_rows(mid)
     elif mid == "ddo":
         m["key"] = [{"name": v[0], "items": v[1].replace("a", "а").replace("b", "б")} for k, v in
                     ((k, P.DDO_KEY[k]) for k in P.DDO_ORDER)]
@@ -184,6 +186,8 @@ def group_summary(mid, results):
         return []
     if mid in psy_add.METHODS:
         return psy_add.summary(mid, results)
+    if mid in psy_174.METHODS:
+        return psy_174.summary(mid, results)
     if mid == "ddo":
         c = Counter(t for r in results for t in r.get("top") or [])
         for k in P.DDO_ORDER:
@@ -335,16 +339,18 @@ def api_psy_student(req, sid):
     for a in db().q(sql + " ORDER BY a.finished_at", args):
         res = _res(a) or {}
         out.append({"attempt_id": a["id"], "date": a["finished_at"], "method": res.get("method"), "title": a["title"],
-                    "class": a["class_name"], "year": a["year_name"], "summary": res.get("summary", "")})
-    return {"student": fio(s), "items": out}
+                    "class": a["class_name"], "year": a["year_name"], "summary": res.get("summary", ""),
+                    "alert": bool(res.get("alert"))})
+    alert = [x for x in out if x["alert"]]
+    return {"student": fio(s), "items": out, "alert": len(alert)}
 
 
-PROFILE_METHODS = ["ddo", "ki144", "kos", "shtur"]   # ДДО Климова, Карта интересов, КОС, ШТУР-2
+PROFILE_METHODS = ["ddo", "ki144", "int9", "bass", "kos", "shtur"]   # ДДО, Карта интересов, интересы (9 кл.), Басс, КОС, ШТУР-2
 
 
 @router.route("GET", "/api/psy/students/:sid/profile")
 def api_psy_profile(req, sid):
-    """Сводный профориентационный профиль: последние результаты по ДДО, Карте интересов, КОС и ШТУР-2."""
+    """Сводный профориентационный профиль: последние результаты по ДДО, Карте интересов, интересам (9 кл.), Бассу, КОС и ШТУР-2."""
     need_psy(req)
     s = db().one("SELECT * FROM students WHERE id=?", (int(sid),))
     need(s, "Не найдено", 404)
@@ -383,7 +389,7 @@ def api_psy_profile(req, sid):
         conclusion = ("Ведущие направления по пройденным методикам — " + "; ".join(bits) + ". "
                       "Профиль составлен по последним прохождениям; чем больше методик пройдено, тем он полнее.")
     else:
-        conclusion = "Ни одна из методик профориентационного блока (ДДО, Карта интересов, КОС, ШТУР-2) ещё не пройдена."
+        conclusion = "Ни одна из методик профориентационного блока (ДДО, Карта интересов, интересы (9 класс), анкета Басса, КОС, ШТУР-2) ещё не пройдена."
     return {"student": fio(s), "parts": parts, "conclusion": conclusion}
 
 

@@ -112,7 +112,9 @@
     api("GET", A.yearQ("/api/classes")).then(function (classes) {
       if (!classes.length) { ST.toast(A.N("no_classes"), true); return; }
       var cls = A.select(classes.map(function (c) { return [c.id, c.name + " (" + c.students + ")"]; }));
-      var show = A.check(t("Показать учащемуся результат с интерпретацией после завершения"), m.show_default === "profile");
+      var show = m.private
+        ? h("p", { class: "muted small" }, ICO.ico("lock", "mr"), t("Закрытая методика: учащийся увидит только благодарность за ответы, результат доступен педагогу-психологу и администратору."))
+        : A.check(t("Показать учащемуся результат с интерпретацией после завершения"), m.show_default === "profile");
       var extra = h("div");
       var form = null, timed = null, about = null, picks = null, crit = null;
       if (m.id === "tsr") {
@@ -144,7 +146,7 @@
             return true;
           } }]).then(function (v) {
         if (!v) return;
-        var body = { method: m.id, class_id: +cls.value, show_result: show.querySelector("input").checked ? "profile" : "none" };
+        var body = { method: m.id, class_id: +cls.value, show_result: (!m.private && show.querySelector("input").checked) ? "profile" : "none" };
         if (about) body.about = String(about.value).trim();
         if (form) body.form = form.value;
         if (timed) body.timed = !!timed.querySelector("input").checked;
@@ -464,8 +466,11 @@
     if (!guard()) return;
     return api("GET", "/api/psy/students/" + args[0]).then(function (D) {
       A.head(box, D.student, t("Обследования за все учебные годы"));
+      if (D.alert) box.appendChild(h("div", { class: "warnbox" }, ICO.ico("triangle-exclamation", "mr"),
+        h("b", null, t("Требует внимания")), " — ",
+        t("по опроснику суицидального риска есть сильно выраженные факторы. Рекомендуется индивидуальная беседа педагога-психолога.")));
       box.appendChild(A.table([t("Дата"), t("Учебный год"), A.N("class"), t("Методика"), t("Итог"), ""], D.items.map(function (x) {
-        return h("tr", null, h("td", null, A.date(x.date)), h("td", null, x.year || ""), h("td", null, x.class || ""), h("td", null, x.title),
+        return h("tr", { class: x.alert ? "warn-row" : null }, h("td", null, A.date(x.date)), h("td", null, x.year || ""), h("td", null, x.class || ""), h("td", null, x.title),
           h("td", null, x.summary), h("td", null, h("a", { class: "btn sm", href: "#/psyres/" + x.attempt_id }, t("Отчёт"))));
       }), { empty: t("Обследований нет") }));
     });

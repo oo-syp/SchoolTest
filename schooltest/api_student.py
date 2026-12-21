@@ -12,6 +12,8 @@ from . import engine as E, grading as G
 from . import attempts as A
 from . import anticheat as AC
 from .web import router, ApiError, FileResponse, db, need, b64data, fio
+from . import pcname as PC
+from . import psy_174
 
 _JOIN_LOG = {}
 MAX_RESPONSE = 200 * 1024
@@ -108,6 +110,7 @@ def s_start(req):
             aid = db().insert("attempts", {"run_id": run["id"], "student_id": stu["id"], "student_name": fio(stu),
                                            "num": a["num"] + 1, "status": "active", "device": dev})
             db().update("attempts", aid, _new_plan(run, aid))
+            PC.note(aid, req.ip)
             return {"attempt_id": aid}, extra
         if a and a["status"] == "active":
             if a["device"] == dev:
@@ -134,6 +137,7 @@ def s_start(req):
             except (TypeError, ValueError):
                 pass
             db().ex("UPDATE attempts SET extra=? WHERE id=?", (json.dumps(clean), aid))
+    PC.note(aid, req.ip)
     return {"attempt_id": aid}, extra
 
 
@@ -224,7 +228,12 @@ def _state(a):
 def _result(a, snap, run):
     st = snap["test"]["settings"]
     show = st.get("show_result", "mark")
+    private = snap.get("psy") in psy_174.PRIVATE
+    if private:                                   # закрытая методика: учащемуся — только благодарность
+        show = "none"
     res = {"show": show}
+    if private:
+        res["private"] = True
     if show == "none":
         return res
     if snap.get("psy"):

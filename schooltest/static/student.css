@@ -20,6 +20,7 @@ body{background:linear-gradient(180deg,#e6efee 0,#f2f5f5 240px)}
 /* выбор ученика */
 .who-head{margin:18px 0 14px}
 .who-head .muted{font-size:14px}
+.varbadge{font-size:26px;font-weight:800;color:var(--accent,#0e4f4b);border:2px solid currentColor;border-radius:10px;padding:2px 16px;margin-left:14px;white-space:nowrap}
 .studs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
 .studs button{justify-content:flex-start;padding:12px 14px;font-size:16px;text-align:left;white-space:normal;border-radius:8px}
 .studs button:hover{border-color:var(--accent);background:var(--sel)}
@@ -34,7 +35,7 @@ body{background:linear-gradient(180deg,#e6efee 0,#f2f5f5 240px)}
 .thead .ttl{font-weight:700;color:var(--brand)}
 .thead .stu{color:var(--muted);font-size:13px}
 .thead .sp{flex:1}
-.timer{font-family:Consolas,monospace;font-size:20px;font-weight:700;padding:3px 12px;border-radius:6px;background:#fff;border:1px solid var(--line)}
+.timer{font-family:Consolas,monospace;font-size:20px;font-weight:700;padding:3px 12px;border-radius:6px;background:var(--card);border:1px solid var(--line)}
 .timer.low{color:#fff;background:var(--bad);border-color:var(--bad);animation:blink 1s step-end infinite}
 @keyframes blink{50%{opacity:.75}}
 .save{font-size:12px;color:var(--muted);min-width:110px;text-align:right}
@@ -43,7 +44,7 @@ body{background:linear-gradient(180deg,#e6efee 0,#f2f5f5 240px)}
 .navq button{min-width:38px;padding:5px 0;font-weight:600;font-size:14px}
 .navq button.ans{background:var(--sel);border-color:#8fc8c0;color:var(--brand)}
 .navq button.cur{background:var(--brand2);border-color:var(--brand2);color:#fff}
-.qcard{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px 24px;box-shadow:0 2px 10px rgba(14,79,75,.05)}
+.qcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px 24px;box-shadow:0 2px 10px rgba(14,79,75,.05)}
 .qnum{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px;margin-bottom:10px}
 .qnum b{color:var(--brand);font-size:14px}
 .qfoot{display:flex;gap:10px;margin-top:18px;align-items:center;flex-wrap:wrap}
@@ -71,3 +72,34 @@ body{background:linear-gradient(180deg,#e6efee 0,#f2f5f5 240px)}
 /* Анкеты (1.3): варианты ответа как в приложении учителя */
 label.chk{display:flex;align-items:flex-start;gap:8px;cursor:pointer;padding:5px 0}
 label.chk input{margin-top:3px;accent-color:var(--brand2,var(--brand))}
+
+/* блиц-опрос (1.5) */
+.blitz .bhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.blitz .btimer{font-size:40px;font-weight:800}
+.bgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}
+.bopt{min-height:96px;font-size:20px;font-weight:700;color:#fff;border:0;border-radius:12px;padding:12px;cursor:pointer}
+.bopt.on{outline:5px solid #222}
+.bopt.c0{background:#e21b3c}.bopt.c1{background:#1368ce}.bopt.c2{background:#d89e00}.bopt.c3{background:#26890c}.bopt.c4{background:#864cbf}.bopt.c5{background:#0aa3a3}
+.bres{font-size:26px;font-weight:700;text-align:center;margin:24px 0}.bres.ok{color:#1a7f2e}.bres.bad{color:#c0262d}
+@media(max-width:560px){.bgrid{grid-template-columns:1fr}}
+
+.doubt{display:flex;gap:8px;align-items:center;margin:14px 0 0;cursor:pointer;color:#8a6d00;font-weight:600}
+.navq button.dbt,.nav button.dbt{box-shadow:inset 0 -4px 0 #e0a800}
+.ic{display:inline-flex;width:1.05em;height:1.05em;vertical-align:-.16em;flex:none;align-items:center;justify-content:center}
+.ic svg{width:100%;height:100%;display:block}
+.ic.mr{margin-right:6px}
+.ic.flip{transform:scaleX(-1)}
+.ic.dim{opacity:.45}
+.nav a .ic{width:1.15em;height:1.15em;opacity:.9;margin:0}
+h1 .ic,h2 .ic,h3 .ic{margin-right:8px;opacity:.85}
+button .ic.mr:last-child,.btn .ic.mr:last-child{margin-right:0}
+
+/* 1.7.4: анкета — таблица оценок */
+.sv-rating{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.sv-row{display:flex;flex-direction:column;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.sv-row:last-child{border-bottom:0}
+.sv-lbl{font-weight:500}
+.sv-btns{display:flex;flex-wrap:wrap;gap:6px}
+.sv-r{min-width:44px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;cursor:pointer}
+.sv-r.on{background:var(--brand2);border-color:var(--brand2);color:#fff}
+@media print{.sv-r{min-width:0;min-height:0}}

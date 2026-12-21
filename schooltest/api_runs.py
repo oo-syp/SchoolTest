@@ -11,6 +11,7 @@ from . import attempts as A
 from . import anticheat as AC
 from .api_tests import get_test
 from .web import router, ApiError, FileResponse, db, need, is_admin, fio, default_scale, XLSX_CT
+from . import pcname as PC
 
 ONLINE_ACTIVE = 90   # секунд без связи — ученик «не на связи»
 
@@ -112,7 +113,7 @@ def api_run_monitor(req, rid):
                         "time_left": max(0, int(a["deadline"] - now)) if a["deadline"] and a["status"] == "active" else None,
                         "score": a["score"], "max_score": a["max_score"], "percent": a["percent"],
                         "mark": a["manual_mark"] or a["mark"], "pending": bool(a["pending_manual"]),
-                        "paper": bool(a["paper"]), "variant": a["variant"]})
+                        "paper": bool(a["paper"]), "variant": a["variant"], "pc": PC.label(a)})
         rows.append(row)
     out = _run_out(r)
     out["students"] = rows
@@ -338,7 +339,7 @@ def results_report(r):
     for i, s in enumerate(studs, 1):
         a = att.get(s["id"])
         if not a:
-            rows.append([i, fio(s) + (" (выбыл)" if not s["active"] else ""), "", "", "", "не проходил(а)", "", ""])
+            rows.append([i, fio(s) + (" (выбыл)" if not s["active"] else ""), "", "", "", "не проходил(а)", "", "", ""])
             continue
         mark = a["manual_mark"] or a["mark"]
         if a["pending_manual"] and not a["manual_mark"]:
@@ -350,17 +351,22 @@ def results_report(r):
         score = "" if a["paper"] else ("%s из %s" % (_num(a["score"]), _num(a["max_score"])) if a["max_score"] is not None else "")
         rows.append([i, fio(s) + (" (выбыл)" if not s["active"] else ""), score, "" if a["paper"] or a["percent"] is None else "%s %%" % _num(a["percent"]),
                      mark or "", _fmt_time(a) if not a["paper"] else "на бумаге",
-                     a["focus_lost"] or "" if not a["paper"] else "", a["variant"] if (st.get("variants") or 1) > 1 else ""])
+                     a["focus_lost"] or "" if not a["paper"] else "", a["variant"] if (st.get("variants") or 1) > 1 else "",
+                     "" if a["paper"] else PC.label(a)])
     if marks:
-        rows.append(["", "Средняя отметка", "", "", _num(round(sum(marks) / float(len(marks)), 2)), "", "", ""])
+        rows.append(["", "Средняя отметка", "", "", _num(round(sum(marks) / float(len(marks)), 2)), "", "", "", ""])
+    headers = ["№", "Ученик", "Баллы", "Процент", "Отметка", "Время", "Уходы со страницы", "Вариант", "Компьютер"]
+    widths = [5, 32, 12, 10, 12, 10, 12, 9, 14]
+    if not any(r[8] for r in rows):            # имена компьютеров не записаны (старые попытки, бумажный тест)
+        rows = [r[:8] for r in rows]
+        headers, widths = headers[:8], widths[:8]
     sc = st["scale"]
     scale_name = G.NORMS[sc["norm"]]["name"] if sc.get("mode") == "norms" and sc.get("norm") in G.NORMS else "по проценту выполнения"
     return {"name": "Результаты",
             "title": "Результаты теста «%s»" % snap["test"]["title"],
             "subtitle": "%s · %s · %s · шкала: %s" % (cls, time.strftime("%d.%m.%Y", time.localtime(r["created_at"])),
                                                       snap["test"].get("subject") or "", scale_name),
-            "headers": ["№", "Ученик", "Баллы", "Процент", "Отметка", "Время", "Уходы со страницы", "Вариант"],
-            "widths": [5, 32, 12, 10, 12, 10, 12, 9], "rows": rows}
+            "headers": headers, "widths": widths, "rows": rows}
 
 
 def _num(v):

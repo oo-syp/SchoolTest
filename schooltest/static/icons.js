@@ -31,7 +31,8 @@
     "⟲": "link", "✓": "check", "✗": "xmark", "✕": "xmark", "🖶": "print", "📎": "paperclip", "🖼": "image", "🔊": "volume-high", "⚡": "bolt",
     "🖥": "display", "👤": "user", "👥": "user-group", "★": "star", "☆": "star:dim", "☰": "bars", "⚠": "triangle-exclamation", "◐": "circle-half-stroke",
     "■": "stop", "⏱": "stopwatch", "⏭": "forward", "▲": "arrow-up", "▼": "arrow-down" };
-  var GRE = /[＋⬆⬇▶◀⟳↻⟲✓✗✕🖶📎🖼🔊⚡🖥👤👥★☆☰⚠◐■⏱⏭▲▼]/g;
+  // флаг u обязателен: 🖶 📎 🖼 🔊 🖥 👤 👥 — символы вне BMP (суррогатные пары)
+  var GRE = /[＋⬆⬇▶◀⟳↻⟲✓✗✕🖶📎🖼🔊⚡🖥👤👥★☆☰⚠◐■⏱⏭▲▼]/gu;
   var SKIP = /^(SCRIPT|STYLE|TEXTAREA|OPTION|SELECT|INPUT|TITLE|CODE|PRE|svg)$/i;
 
   function glyphIcon(g) {
@@ -60,9 +61,9 @@
         if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
         var ic = glyphIcon(m[0]);
         // пробел после значка заменяем отступом
-        var after = text.charAt(m.index + 1);
-        if (after === " " || after === " ") { ic.classList.add("mr"); GRE.lastIndex = m.index + 2; last = m.index + 2; }
-        else last = m.index + 1;
+        var end = m.index + m[0].length, after = text.charAt(end);
+        if (after === " " || after === "\u00a0") { ic.classList.add("mr"); GRE.lastIndex = end + 1; last = end + 1; }
+        else last = end;
         frag.appendChild(ic);
       }
       GRE.lastIndex = 0;
