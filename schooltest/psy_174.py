@@ -559,8 +559,26 @@ RAZ_SHORT = ["Демонстр.", "Аффект.", "Уник.", "Несост.",
 RAZ_ALERT = 0.75   # доля от максимума шкалы, с которой фактор считается выраженным (порог программы)
 
 
+def raz_thresholds():
+    """2.0: порог «выражен сильно» по каждой шкале (доля от максимума), задаёт педагог-психолог; по умолчанию 75 %."""
+    try:
+        from .web import db
+        saved = db().get_setting("psy_razuv_thresholds") or {}
+    except Exception:  # noqa — вне сервера (тесты расчёта)
+        saved = {}
+    out = {}
+    for sid, *_ in RAZ_SCALES:
+        try:
+            v = int(saved.get(sid, round(RAZ_ALERT * 100)))
+        except (TypeError, ValueError):
+            v = round(RAZ_ALERT * 100)
+        out[sid] = min(100, max(10, v))
+    return out
+
+
 def _raz_score(ans, res):
     alert = []
+    thr = raz_thresholds()
     for sid, name, nums, coef, _ in RAZ_SCALES:
         cnt = sum(1 for n in nums if ans.get(n) == "y")
         v = round(cnt * coef, 1)
@@ -569,9 +587,10 @@ def _raz_score(ans, res):
         if sid == "anti":
             lvl = "выражен" if frac >= 0.5 else "слабо выражен" if v > 0 else "не выражен"
         else:
-            lvl = "выражен сильно" if frac >= RAZ_ALERT else "выражен" if frac >= 0.5 else \
+            lim = thr.get(sid, 75) / 100.0 - 1e-9
+            lvl = "выражен сильно" if frac >= lim else "выражен" if frac >= min(0.5, lim) else \
                   "выражен слабо" if v > 0 else "не выражен"
-            if frac >= RAZ_ALERT:
+            if frac >= lim:
                 alert.append(name)
         res["scales"].append({"id": sid, "name": name, "value": _num(v), "min": 0, "max": _num(mx), "level": lvl,
                               "count": cnt})
@@ -587,7 +606,8 @@ def _raz_score(ans, res):
     res["text"].append({"title": "Как читать результат", "body":
                         "По каждой шкале подсчитывается число ответов «+», полученный балл умножается на коэффициент. "
                         "Чем ближе значение фактора к максимально возможному, тем сильнее он выражен. Пометка "
-                        "«требует внимания» ставится программой, когда фактор риска достигает 75% от максимума: это "
+                        "«требует внимания» ставится программой, когда фактор риска достигает порога от максимума "
+                        "(по умолчанию 75 %, педагог-психолог может изменить порог по каждой шкале): это "
                         "порог программы, а не норма из первоисточника. Результат не является диагнозом и требует "
                         "индивидуальной беседы педагога-психолога."})
     res["chart"] = "bars"
@@ -676,9 +696,9 @@ def questions(mid):
         for i, item in enumerate(BASS_Q):
             stem = "Пункт %d из 27. %s" % (i + 1, item[0])
             qs.append({"text": stem, "options": _bass_options(i),
-                       "hint": "Выберите вариант, который подходит вам БОЛЬШЕ ВСЕГО."})
+                       "hint": "Больше всего подходит", "pair": "most"})
             qs.append({"text": stem, "options": _bass_options(i),
-                       "hint": "Выберите вариант, который подходит вам МЕНЬШЕ ВСЕГО (не тот, что выбран как «больше всего»)."})
+                       "hint": "Меньше всего подходит", "pair": "least"})
         return qs
     if mid == "fetiskin":
         return [{"text": t, "options": FET_OPTIONS} for t in FET_Q]

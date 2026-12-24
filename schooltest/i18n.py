@@ -68,4 +68,11 @@ def report(rep, lang):
 def js():
     """Слоўнік для браўзера (без шаблонаў сервера з %s)."""
     data = dict((k, v) for k, v in table().items() if "%s" not in k and "%d" not in k)
-    return "window.ST_BE = " + json.dumps(data, ensure_ascii=False) + ";\n"
+    # 2.0: перевод страницы целиком (static/i18n.js) — для строк, которые код не пропускает через t();
+    # фразы — для составных строк («Перенесено записей: 5»)
+    phrases = sorted(k for k in data if "{" not in k and "\n" not in k and "<" not in k
+                     and len(re.findall("[А-Яа-яЁё]", k)) >= 3 and (len(k.split()) >= 3 or k.rstrip().endswith(":")))
+    return ("window.ST_BE = " + json.dumps(data, ensure_ascii=False) + ";\n"
+            "window.I18N_KEY = 'st_lang'; window.I18N_DICT = window.ST_BE;\n"
+            "window.I18N_PHRASES = " + json.dumps(phrases, ensure_ascii=False) + ";\n"
+            "window.I18N_LIVE = function () { return window.ST && window.ST.lang; };\n")

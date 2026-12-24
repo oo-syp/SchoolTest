@@ -103,3 +103,11 @@ button .ic.mr:last-child,.btn .ic.mr:last-child{margin-right:0}
 .sv-r{min-width:44px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;cursor:pointer}
 .sv-r.on{background:var(--brand2);border-color:var(--brand2);color:#fff}
 @media print{.sv-r{min-width:0;min-height:0}}
+
+/* 2.0: пара «больше всего / меньше всего» на одном экране */
+.psy-pair-cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}
+.psy-pair-cols .qtext{display:none}
+.psy-pair-cols .q{border:1px solid rgba(0,0,0,.08);border-radius:12px;padding:10px}
+.psy-pair-cols .hint{font-weight:600;color:inherit;margin-bottom:8px}
+.psy-opt.off{opacity:.35;text-decoration:line-through}
+@media (max-width:640px){.psy-pair-cols{grid-template-columns:1fr}}

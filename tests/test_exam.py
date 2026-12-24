@@ -11,6 +11,16 @@ from test_api import ApiTest, Client  # noqa: E402
 from schooltest import exam as E  # noqa: E402
 
 
+
+def skip_tour(p):
+    """2.0: при первом входе открывается краткий тур — закрываем его."""
+    try:
+        p.wait_for_selector(".tour-bg", timeout=1500)
+        p.keyboard.press("Escape")
+        p.wait_for_selector(".tour-bg", state="detached", timeout=2000)
+    except Exception:
+        pass
+
 class ScoringTest(unittest.TestCase):
     def test_single_a(self):
         it = {"key": [3], "pts": 1, "mode": "01"}
@@ -198,6 +208,7 @@ class ExamUiTest(ExamApiTest):
             p.fill("input[type=password]", "Secret123")
             p.click("button.pri")
             p.wait_for_selector(".nav")
+            skip_tour(p)
             p.evaluate("location.hash='#/exam'")
             p.wait_for_selector(".tcard")
             self.assertIn("Физика", p.inner_text(".tcard"))

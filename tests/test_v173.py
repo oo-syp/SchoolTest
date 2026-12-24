@@ -16,6 +16,16 @@ except Exception:  # pragma: no cover
     sync_playwright = None
 
 
+
+def skip_tour(p):
+    """2.0: при первом входе открывается краткий тур — закрываем его."""
+    try:
+        p.wait_for_selector(".tour-bg", timeout=1500)
+        p.keyboard.press("Escape")
+        p.wait_for_selector(".tour-bg", state="detached", timeout=2000)
+    except Exception:
+        pass
+
 class V173(ApiTest):
     def student(self, code, idx=0, extra=None):
         s = Client(self.base)
@@ -29,6 +39,7 @@ class V173(ApiTest):
         p.fill("input[type=password]", "Secret123")
         p.click("button.pri")
         p.wait_for_selector(".nav", state="attached")
+        skip_tour(p)
 
     def test_psy_monitor_real_student(self):
         if not sync_playwright:

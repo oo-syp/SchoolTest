@@ -10,7 +10,7 @@ from collections import Counter
 
 from . import auth, psy as P, psy_more, psy_socio, psy_shtur, psy_add, psy_174, xlsx, i18n
 from . import attempts as A
-from .web import router, FileResponse, db, need, is_admin, fio, XLSX_CT
+from .web import router, FileResponse, db, need, is_admin, fio, XLSX_CT, ApiError
 
 
 def grade_of(class_name):
@@ -82,6 +82,34 @@ def api_psy_method(req, mid):
         m["key"] = [{"name": "%d. %s" % (i, n), "items": ", ".join(str(i + 24 * j) for j in range(6))}
                     for i, n in enumerate(P.KI_SPHERES, 1)]
     return m
+
+
+@router.route("GET", "/api/psy/razuv/thresholds")
+def api_raz_thr(req):
+    need_psy(req)
+    thr = psy_174.raz_thresholds()
+    return {"scales": [{"id": sid, "name": name, "value": thr[sid]} for sid, name, *_ in psy_174.RAZ_SCALES if sid != "anti"]}
+
+
+@router.route("PUT", "/api/psy/razuv/thresholds")
+def api_raz_thr_put(req):
+    """2.0: порог «выражен сильно / требует внимания» по каждой шкале Разуваевой (10–100 %), с записью в журнал."""
+    need_psy(req)
+    d = req.json().get("values") or {}
+    old = psy_174.raz_thresholds()
+    new = dict(old)
+    for sid, name, *_ in psy_174.RAZ_SCALES:
+        if sid in d and sid != "anti":
+            try:
+                v = int(d[sid])
+            except (TypeError, ValueError):
+                raise ApiError(400, "Порог шкалы «%s» — целое число процентов" % name)
+            need(10 <= v <= 100, "Порог шкалы «%s» — от 10 до 100 %%" % name, 400)
+            new[sid] = v
+    db().set_setting("psy_razuv_thresholds", new)
+    changed = dict((k, [old[k], new[k]]) for k in new if old.get(k) != new[k])
+    db().audit(req.user, req.ip, "psy_razuv_thresholds", changed)
+    return {"ok": True, "changed": len(changed)}
 
 
 @router.route("POST", "/api/psy/runs")

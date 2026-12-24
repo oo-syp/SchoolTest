@@ -1,6 +1,6 @@
 /* SchoolTest 1.7 — офлайн-кэш интерфейса. Данные и ответы (/api/*) всегда идут на сервер школы и не кэшируются. */
-var CACHE = "schooltest-ui-v1.7.4";
-var SHELL = ["/", "/teacher", "/common.css", "/questions.css", "/app.css", "/student.css", "/ios.css", "/exam.css", "/common.js", "/questions.js", "/icons_data.js", "/icons.js", "/exam_blank.js", "/exam_sheet.js",
+var CACHE = "schooltest-ui-v2.0.0";
+var SHELL = ["/", "/teacher", "/common.css", "/questions.css", "/app.css", "/student.css", "/ios.css", "/ui.css", "/ui.js", "/app_refs.js", "/app_catalog.js", "/app_quick.js", "/i18n.js", "/tour.js", "/qr.js", "/exam.css", "/common.js", "/questions.js", "/icons_data.js", "/icons.js", "/exam_blank.js", "/exam_sheet.js",
   "/icon.svg", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png"];
 self.addEventListener("install", function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) {

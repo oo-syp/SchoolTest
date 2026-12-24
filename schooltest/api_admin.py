@@ -7,7 +7,7 @@ from . import auth, grading as G
 from .web import (router, ApiError, FileResponse, db, app, need, need_admin, pick, org_type, ORG_TYPES,
                   b64data)
 
-SETTING_KEYS = ["org_type", "school_name", "lang", "default_scale", "sg", "upload_max_mb", "student_lang_switch"]
+SETTING_KEYS = ["country", "org_type", "school_name", "lang", "default_scale", "sg", "upload_max_mb", "student_lang_switch"]
 
 
 def _cookie(token, max_age=None):
@@ -38,7 +38,7 @@ def api_logout(req):
 def public_settings():
     sg = db().get_setting("sg") or {}
     return {
-        "org_type": org_type(), "org_types": ORG_TYPES,
+        "org_type": org_type(), "org_types": ORG_TYPES, "country": db().get_setting("country") or "BY",
         "school_name": db().get_setting("school_name") or "",
         "lang": db().get_setting("lang") or "ru",
         "student_lang_switch": db().get_setting("student_lang_switch", True),
@@ -67,11 +67,15 @@ def api_me(req):
     u["role_name"] = " + ".join([auth.ROLES.get(u["role"], u["role"])] + [auth.ROLES[r] for r in (u.get("roles") or "").split(",") if r in auth.ROLES])
     from .api_years import years_list
     from . import judge as J
-    return {"user": u, "urls": urls, "settings": public_settings(), "norms": norms_catalog(), "types": G.TYPE_NAMES,
+    from .api_refs import refs_for_me
+    from . import terms as TM
+    terms = TM.pairs(org_type(), db().get_setting("country") or "BY")
+    u["tour_done"] = bool((db().get_setting("tour_done", {}) or {}).get(str(u["id"])))
+    return {"user": u, "urls": urls, "settings": public_settings(), "terms": terms, "refs": refs_for_me(req), "norms": norms_catalog(), "types": G.TYPE_NAMES,
             "result_kinds": G.RESULT_KINDS, "roles": auth.ROLES,
             "years": years_list(), "current_year": db().current_year(),
             "langs": [{"id": x["id"], "name": x["name"]} for x in J.LANGS], "verdicts": J.VERDICTS,
-            "about": {"name": APP_NAME, "version": APP_VERSION, "org": APP_ORG, "author": APP_AUTHOR, "city": APP_CITY_YEAR,
+            "about": {"name": APP_NAME, "version": APP_VERSION, "bits": 64 if __import__("struct").calcsize("P") == 8 else 32, "org": APP_ORG, "author": APP_AUTHOR, "city": APP_CITY_YEAR,
                       "releases": RELEASES}}
 
 
@@ -125,6 +129,15 @@ def norms_catalog():
             for k, v in G.NORMS.items()]
 
 
+@router.route("POST", "/api/me/tour")
+def api_me_tour(req):
+    """2.0: краткий тур пройден (или пропущен) — больше не показывать при входе."""
+    done = dict(db().get_setting("tour_done", {}) or {})
+    done[str(req.user["id"])] = 1
+    db().set_setting("tour_done", done)
+    return {"ok": True}
+
+
 @router.route("POST", "/api/me/password")
 def api_me_password(req):
     d = req.json()
@@ -159,6 +172,8 @@ def api_settings_put(req):
             need(v in ORG_TYPES, "Неизвестный тип организации", 400)
         if k == "lang":
             need(v in ("ru", "be"), "Неизвестный язык", 400)
+        if k == "country":
+            need(v in ("BY", "RU"), "Неверная страна", 400)
         if k == "default_scale":
             v = _check_table(v)
         if k == "upload_max_mb":
@@ -317,3 +332,16 @@ def api_backup_restore(req):
 def api_audit(req):
     need_admin(req)
     return db().q("SELECT * FROM audit ORDER BY id DESC LIMIT 500")
+
+
+# ================================================================ 2.0: остановка сервера из значка в области уведомлений
+@router.route("POST", "/api/server/shutdown")
+def api_server_shutdown(req):
+    need_admin(req)
+    need(req.ip in ("127.0.0.1", "::1", "localhost"), "Остановить сервер можно только на компьютере, где он работает", 403)
+    fn = getattr(app(), "on_shutdown", None)
+    need(fn is not None, "Сервер запущен с окном — закройте его кнопкой «Остановить»", 400)
+    db().audit(req.user, req.ip, "server_shutdown_tray")
+    import threading as _th
+    _th.Timer(0.5, fn).start()
+    return {"ok": True}

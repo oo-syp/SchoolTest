@@ -462,7 +462,7 @@ def snapshot(mid, settings=None):
     qs = []
     for i, q in enumerate(questions(mid, settings), 1):
         body = {"text": q["text"], "options": q["options"], "num": i}
-        for k in ("multi", "max", "image", "section", "input", "hint"):
+        for k in ("multi", "max", "image", "section", "input", "hint", "pair"):
             if q.get(k) is not None:
                 body[k] = q[k]
         qs.append({"id": str(i), "task_id": 0, "task_num": 1, "variant": 0, "type": "psy",

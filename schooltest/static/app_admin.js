@@ -178,6 +178,7 @@
       var first = !S.org_type;
       A.head(box, first ? t("Первоначальная настройка") : t("Настройки"), first ? t("Выберите тип организации — от него зависят названия и функции программы.") : null);
       var org = A.select([["", "—"]].concat(Object.keys(S.org_types).map(function (k) { return [k, t(S.org_types[k])]; })), S.org_type || "");
+      var country = A.select([["BY", t("Беларусь")], ["RU", t("Россия")]], S.country || "BY");
       var name = h("input", { type: "text" }); name.value = S.school_name;
       var lang = A.select([["ru", "Русский"], ["be", "Беларуская"]], S.lang);
       var sw = A.check(t("Ученик может переключить язык на своём экране"), S.student_lang_switch);
@@ -191,7 +192,7 @@
         thrBox.appendChild(h("label", { class: "f", style: { alignItems: "center" } }, h("b", { style: { color: "var(--brand)", fontSize: "15px" } }, String(r[1])), inp));
       });
       box.appendChild(h("div", { class: "card" }, h("h2", { style: { marginTop: 0 } }, t("Организация")),
-        h("div", { class: "form" }, A.field(t("Тип организации"), org), A.field(t("Название учреждения"), name, "wide"),
+        h("div", { class: "form" }, A.field(t("Страна"), country), A.field(t("Тип организации"), org), A.field(t("Название учреждения"), name, "wide"),
           A.field(t("Язык интерфейса по умолчанию"), lang), A.field(t("Размер файла ответа ученика, МБ"), up)), sw));
       box.appendChild(h("div", { class: "card" }, h("h2", { style: { marginTop: 0 } }, t("Шкала отметок по умолчанию")),
         h("p", { class: "muted", style: { marginTop: 0 } }, t("Процент выполнения, с которого ставится отметка. Учитель может задать в тесте свою шкалу или выбрать нормы оценки.")),
@@ -226,7 +227,7 @@
       box.appendChild(orgNote);
       box.appendChild(h("div", { class: "bar" }, h("button", { class: "pri", onclick: function () {
         if (!org.value) { ST.toast(t("Выберите тип организации"), true); return; }
-        api("PUT", "/api/settings", { org_type: org.value, school_name: name.value, lang: lang.value,
+        api("PUT", "/api/settings", { country: country.value, org_type: org.value, school_name: name.value, lang: lang.value,
           student_lang_switch: sw.querySelector("input").checked, upload_max_mb: +up.value || 10, default_scale: thr,
           sg: { url: url.value, key: key.value, import_classes: imp.querySelector("input").checked, export_marks: exp.querySelector("input").checked } })
           .then(function () { return A.reloadMe(); }).then(function () {

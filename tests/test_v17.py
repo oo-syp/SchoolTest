@@ -15,6 +15,16 @@ from test_api import ApiTest  # noqa: E402
 STATIC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "schooltest", "static")
 
 
+
+def skip_tour(p):
+    """2.0: при первом входе открывается краткий тур — закрываем его."""
+    try:
+        p.wait_for_selector(".tour-bg", timeout=1500)
+        p.keyboard.press("Escape")
+        p.wait_for_selector(".tour-bg", state="detached", timeout=2000)
+    except Exception:
+        pass
+
 class V17Test(ApiTest):
     def fetch(self, path):
         with urllib.request.urlopen(self.base + path) as r:
@@ -61,6 +71,7 @@ class V17Test(ApiTest):
             p.fill("input[type=password]", "Secret123")
             p.click("button.pri")
             p.wait_for_selector(".nav")
+            skip_tour(p)
             for h in ("#/tests", "#/runs", "#/classes", "#/surveys", "#/exam", "#/psy", "#/admin"):
                 p.evaluate("location.hash=%r" % h)
                 p.wait_for_timeout(500)
@@ -86,6 +97,7 @@ class V17Test(ApiTest):
             p.fill("input[type=password]", "Secret123")
             p.click("button.pri")
             p.wait_for_selector(".tabbar")
+            skip_tour(p)
             p.click(".tabbar button")
             p.wait_for_selector(".more-sheet a.mi")
             p.click(".more-sheet a.mi[href=\"#/classes\"]")

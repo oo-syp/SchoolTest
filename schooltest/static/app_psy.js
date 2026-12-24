@@ -208,10 +208,33 @@
       }
       box.appendChild(h("div", { class: "card" }, h("h2", { style: { marginTop: 0 } }, t("Ключ")),
         A.table([t("Шкала"), t("Вопросы")], m.key.map(function (k) { return [k.name, k.items]; }))));
+      if (m.id === "razuv") razThresholds(box);
       box.appendChild(h("details", { class: "card" }, h("summary", null, h("b", null, ST.tf("Вопросы ({0})", m.questions.length))),
         h("ol", null, m.questions.map(function (qq) { return h("li", null, qText(m, qq)); }))));
     });
   });
+  // 2.0: порог «требует внимания» по каждой шкале Разуваевой
+  function razThresholds(box) {
+    var card = h("div", { class: "card" });
+    box.appendChild(card);
+    api("GET", "/api/psy/razuv/thresholds").then(function (D) {
+      var inputs = {};
+      card.appendChild(h("h2", { style: { marginTop: 0 } }, t("Пороги «требует внимания»")));
+      card.appendChild(h("p", { class: "muted" }, t("Фактор отмечается как «выражен сильно» и попадает в «требует внимания», когда значение шкалы достигает порога от максимума. По умолчанию 75 %. Это порог программы, а не норма из первоисточника. Изменения записываются в журнал действий.")));
+      card.appendChild(A.table([t("Шкала"), t("Порог, %")], D.scales.map(function (s) {
+        var inp = h("input", { type: "number", min: 10, max: 100, step: 5, value: s.value, style: { width: "90px" } });
+        inputs[s.id] = inp;
+        return [s.name, inp];
+      })));
+      card.appendChild(h("div", { class: "bar" },
+        h("button", { class: "pri", onclick: function () {
+          var v = {}; Object.keys(inputs).forEach(function (k) { v[k] = +inputs[k].value; });
+          api("PUT", "/api/psy/razuv/thresholds", { values: v }).then(function () { ST.toast(t("Сохранено")); }).catch(A.err);
+        } }, t("Сохранить")),
+        h("button", { onclick: function () { Object.keys(inputs).forEach(function (k) { inputs[k].value = 75; }); } }, t("Вернуть 75 % для всех"))));
+    }).catch(A.err);
+  }
+
   function printBlank(m) {
     var rows = m.questions.map(function (qq, i) {
       var txt = qText(m, qq);

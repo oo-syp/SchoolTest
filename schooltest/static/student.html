@@ -2,13 +2,24 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SchoolTest">
+<link rel="manifest" href="/manifest-student.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>SchoolTest</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/katex/katex.min.css">
 <link rel="stylesheet" href="/common.css">
 <link rel="stylesheet" href="/questions.css">
 <link rel="stylesheet" href="/student.css">
+<link rel="stylesheet" href="/exam.css">
+<link rel="stylesheet" href="/ios.css" data-ios="1">
+<script>try{if(localStorage.getItem("st-design")==="classic"){document.querySelector("link[data-ios]").disabled=true;document.documentElement.setAttribute("data-design","classic")}}catch(e){}</script>
+<script>try{var t=localStorage.getItem("st-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 </head>
 <body>
 <div id="app"><div class="boot">SchoolTest…</div></div>
@@ -16,9 +27,14 @@
 <script src="/katex/katex.min.js"></script>
 <script src="/katex/auto-render.min.js"></script>
 <script src="/i18n_be.js"></script>
+<script src="/i18n.js"></script>
 <script src="/common.js"></script>
+<script src="/icons_data.js"></script>
+<script src="/icons.js"></script>
 <script src="/questions.js"></script>
 <script src="/psy_view.js"></script>
+<script src="/exam_blank.js"></script>
+<script src="/exam_sheet.js"></script>
 <script src="/student.js"></script>
 </body>
 </html>

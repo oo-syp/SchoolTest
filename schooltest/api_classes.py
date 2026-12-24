@@ -365,6 +365,10 @@ def apply_schoolgrade_classes(payload, deactivate_missing=True):
             else:
                 cid = db().insert("classes", {"name": c["name"], "grade": c.get("grade"), "sg_id": c["id"], "year_id": year})
                 st["classes_new"] += 1
+            if "seating" in c:          # 2.0: рассадка по ПК из SchoolGrade (по предметам)
+                seat_all = db().get_setting("sg_seating") or {}
+                seat_all[str(c["id"])] = c.get("seating") or []
+                db().set_setting("sg_seating", seat_all)
             seen = set()
             for s in c.get("students") or []:
                 sid, created = upsert_student(cid, s.get("last_name", ""), s.get("first_name", ""), s.get("middle_name", ""),

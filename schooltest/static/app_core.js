@@ -18,6 +18,12 @@ var A = window.A = { routes: {}, me: null };
       no_classes: "Групп пока нет", students_of: "Студенты группы", student_gen: "студента", students_gen: "студентов",
       add_student: "Добавить студента", history: "История студента", class_results: "Результаты группы"
     },
+    college: {
+      teacher: "Преподаватель", teachers: "Преподаватели", student: "Учащийся", students: "Учащиеся", class: "Группа", classes: "Группы",
+      class_gen: "группы", in_class: "в группе", choose_class: "Выберите группу", new_class: "Новая группа",
+      no_classes: "Групп пока нет", students_of: "Учащиеся группы", student_gen: "учащегося", students_gen: "учащихся",
+      add_student: "Добавить учащегося", history: "История учащегося", class_results: "Результаты группы"
+    },
     enterprise: {
       teacher: "Ответственное лицо", teachers: "Ответственные лица", student: "Работник", students: "Работники",
       class: "Подразделение", classes: "Подразделения", class_gen: "подразделения", in_class: "в подразделении",
@@ -31,6 +37,7 @@ var A = window.A = { routes: {}, me: null };
     return t((TERMS[org] || TERMS.school)[k] || k);
   };
   A.isSchool = function () { return ((A.me && A.me.settings.org_type) || "school") === "school"; };
+  A.isPro = function () { var o = A.me && A.me.settings.org_type; return o === "vuz" || o === "college"; };
   A.isEnterprise = function () { return A.me && A.me.settings.org_type === "enterprise"; };
   A.isAdmin = function () { return A.me && A.me.user.role === "admin"; };
   A.isPsy = function () { return A.me && (A.me.user.role === "psychologist" || A.me.user.role === "admin" || (A.me.user.roles || "").split(",").indexOf("psychologist") >= 0); };
@@ -64,6 +71,11 @@ var A = window.A = { routes: {}, me: null };
   var MAIN = null, SIDE = null, cleanup = [];
   A.onLeave = function (fn) { cleanup.push(fn); };
 
+  /* вкладки единого раздела «Администрирование» (2.0) */
+  var ADMIN_TABS = [["admin", "Настройки", "sliders"], ["users", "Пользователи", "users"], ["years", "Учебные годы", "calendar-days"], ["refs", "Справочники", "book-bookmark"],
+    ["compilers", "Компиляторы", "code"], ["backup", "Резервные копии", "database"], ["https", "HTTPS и адрес", "certificate"],
+    ["audit", "Журнал действий", "clipboard-list"]];
+  A.ADMIN_TABS = ADMIN_TABS;
   function render() {
     cleanup.forEach(function (f) { try { f(); } catch (e) {} });
     cleanup = [];
@@ -77,9 +89,22 @@ var A = window.A = { routes: {}, me: null };
     var box = h("div");
     if (A.isArchiveYear() && ["classes", "runs", "psy", "student", "psyres"].indexOf(r.name) >= 0)
       MAIN.appendChild(h("div", { class: "year-arch" }, ST.tf("Просмотр учебного года {0} (архив). Текущий год выбирается в левой панели.", A.year().name || "")));
+    if (A.isAdmin() && A.me.refs && A.me.refs.pending && r.name === "tests")
+      MAIN.appendChild(h("div", { class: "upd-banner" }, ST.tf("Доступно обновление справочника СЮП: выпуск {0}.", A.me.refs.pending.version), " ",
+        h("a", { href: "#/refs" }, t("Посмотреть и принять"))));
     if (A.isAdmin() && A.updateInfo && A.updateInfo.newer && r.name === "tests")
       MAIN.appendChild(h("div", { class: "upd-banner" }, ST.tf("Доступна новая версия SchoolTest {0}.", A.updateInfo.latest), " ",
         h("a", { href: A.updateInfo.url, target: "_blank", rel: "noopener" }, t("Скачать на GitHub"))));
+    var admTab = A.isAdmin() && A.me.settings.org_type && ADMIN_TABS.some(function (x) { return x[0] === r.name; });
+    if (admTab) {
+      MAIN.appendChild(h("div", { class: "pagehead" }, h("div", null, h("h1", null, t("Администрирование")))));
+      MAIN.appendChild(h("div", { class: "tabs adm-tabs", role: "tablist" }, ADMIN_TABS.map(function (x) {
+        var a = h("a", { href: "#/" + x[0], class: x[0] === r.name ? "on" : null, role: "tab" }, window.ICO ? ICO.ico(x[2], "mr") : "", t(x[1]));
+        a.setAttribute("data-ico", x[2]);
+        return a;
+      })));
+      box.className = "adm-sub";
+    }
     MAIN.appendChild(box);
     SIDE.classList.remove("open");
     try {
@@ -108,10 +133,17 @@ var A = window.A = { routes: {}, me: null };
     Array.prototype.forEach.call(document.querySelectorAll("link[data-ios]"), function (l) { l.disabled = d === "classic"; });
     document.documentElement.setAttribute("data-design", d);
   }
+  /* 2.0: размер шрифта и плотность (на этом устройстве) */
+  function lsPref(key, def) { try { return localStorage.getItem(key) || def; } catch (e) { return def; } }
+  function lsAttr(key, attr, v, def) {
+    try { if (v === def) localStorage.removeItem(key); else localStorage.setItem(key, v); } catch (e) {}
+    if (v === def) document.documentElement.removeAttribute(attr); else document.documentElement.setAttribute(attr, v);
+  }
   A.route("appearance", function (box) {
     A.head(box, t("Оформление"), t("Внешний вид программы на этом устройстве"));
     function seg(title, hint, opts, cur, fn) {
       var wrap = h("div", { class: "apr-seg" });
+      if (opts[0][0] === "ru") wrap.setAttribute("data-noi18n", "1");
       opts.forEach(function (o) {
         var b = h("button", { type: "button", class: cur() === o[0] ? "pri" : null, onclick: function () {
           fn(o[0]); Array.prototype.forEach.call(wrap.children, function (c, i) { c.className = opts[i][0] === cur() ? "pri" : ""; });
@@ -125,7 +157,17 @@ var A = window.A = { routes: {}, me: null };
       seg(t("Вид программы"), t("Новое оформление спокойное и матовое, с нижней панелью вкладок на телефоне. Если оно не подходит, вернитесь к классическому виду — как в версии 1.6. Выбор действует только в этом браузере."),
         [["modern", t("Современное"), "palette"], ["classic", t("Классическое"), "table-list"]], designPref, applyDesign),
       seg(t("Тема"), t("Светлая, тёмная или как в системе. Тема работает в современном оформлении."),
-        [["auto", t("Авто"), "circle-half-stroke"], ["light", t("Светлая"), "sun"], ["dark", t("Тёмная"), "moon"]], themePref, applyTheme)));
+        [["auto", t("Авто"), "circle-half-stroke"], ["light", t("Светлая"), "sun"], ["dark", t("Тёмная"), "moon"]], themePref, applyTheme),
+      seg(t("Размер шрифта"), t("Крупнее — удобно на проекторе и для слабого зрения. Действует только в этом браузере."),
+        [["m", t("Обычный"), "font"], ["l", t("Крупный"), "font"], ["xl", t("Очень крупный"), "font"]],
+        function () { return lsPref("st-fs", "m"); }, function (v) { lsAttr("st-fs", "data-fs", v, "m"); }),
+      seg(t("Плотность"), t("Компактный вид помещает больше строк таблицы на экран."),
+        [["normal", t("Обычная"), "list"], ["compact", t("Компактная"), "compress"]],
+        function () { return lsPref("st-dense", "normal"); }, function (v) { lsAttr("st-dense", "data-dense", v, "normal"); }),
+      seg(t("Язык интерфейса"), t("Язык меняется сразу. Введённые данные (названия тестов, вопросы, ФИО) не переводятся."),
+        [["ru", "Русский", "language"], ["be", "Беларуская", "language"]],
+        function () { return ST.lang; }, function (v) { ST.setLang(v); render(); }),
+      h("div", null, h("button", { type: "button", onclick: function () { A.startTour(true); } }, window.ICO ? ICO.ico("circle-play", "mr") : "", t("Пройти краткий тур")))));
   });
   function themeSwitch() {
     var box = h("div", { class: "themesw", role: "group", "aria-label": t("Оформление") });
@@ -199,7 +241,7 @@ var A = window.A = { routes: {}, me: null };
     link("tests", t("Тесты"));
     link("runs", t("Проведение и результаты"));
     link("surveys", t("Анкеты"));
-    link("exam", t("Подготовка к ЦЭ/ЦТ"));
+    if ((A.me.settings.country || "BY") !== "RU") link("exam", t("Подготовка к ЦЭ/ЦТ"));   // в России бланков ЦЭ/ЦТ нет
     link("classes", A.N("classes"));
     if (A.isAdmin()) link("leavers", t("Архив выбывших"));
     if (A.isPsy() && A.isSchool()) {
@@ -207,22 +249,21 @@ var A = window.A = { routes: {}, me: null };
       link("psy", t("Психодиагностика"));
     }
     if (A.isAdmin()) {
-      nav.appendChild(h("div", { class: "grp" }, t("Администрирование")));
-      link("admin", t("Настройки"));
-      link("users", t("Пользователи"));
-      link("years", t("Учебные годы"));
+      nav.appendChild(h("div", { class: "grp" }, t("Управление")));
+      link("admin", t("Администрирование"));
+      var al = nav.lastChild;
+      if (ADMIN_TABS.some(function (x) { return x[0] === cur; })) al.className = "on";
+    } else {
       link("compilers", t("Компиляторы"));
       link("backup", t("Резервные копии"));
-      link("https", t("HTTPS и адрес"));
-      link("audit", t("Журнал действий"));
-    } else link("compilers", t("Компиляторы"));
-    if (!A.isAdmin()) link("backup", t("Резервные копии"));
+    }
     nav.appendChild(h("div", { class: "grp" }, t("Справка")));
     link("help", t("Как пользоваться"));
+    nav.appendChild(h("a", { href: "javascript:void 0", onclick: function () { A.supportDialog(); } }, window.ICO ? ICO.ico("headset", "mr") : "", t("Техподдержка")));
     link("about", t("О программе"));
     var lang = h("select", { "aria-label": "Мова / Язык", onchange: function () { ST.setLang(lang.value); render(); } },
       h("option", { value: "ru" }, "Русский"), h("option", { value: "be" }, "Беларуская"));
-    lang.value = ST.lang;
+    lang.value = ST.lang; lang.setAttribute("data-noi18n", "1");
     SIDE.innerHTML = "";
     SIDE.appendChild(h("div", { class: "brand" }, h("img", { src: "/icon.svg", alt: "" }),
       h("div", null, h("b", null, "SchoolTest"), h("small", null, A.me.settings.school_name || t("Тестирование в локальной сети")))));
@@ -236,6 +277,7 @@ var A = window.A = { routes: {}, me: null };
       ysel.value = String(A.yearId());
       SIDE.appendChild(h("div", { class: "yearsel-wrap" }, h("div", { class: "muted small" }, t("Учебный год")), ysel));
     }
+    SIDE.appendChild(h("button", { type: "button", class: "spot-btn", onclick: function () { A.spotlight(); } }, window.ICO ? ICO.ico("magnifying-glass", "mr") : "", h("span", null, t("Поиск")), h("kbd", null, "Ctrl K")));
     SIDE.appendChild(nav);
     SIDE.appendChild(h("div", { class: "who" },
       h("div", null, A.me.user.full_name || A.me.user.login),
@@ -244,6 +286,22 @@ var A = window.A = { routes: {}, me: null };
       h("div", { style: { marginTop: "6px" } }, lang), themeSwitch()));
     drawTabbar(cur, nav);
   }
+
+  /* ---------------- краткий тур (2.0) ---------------- */
+  A.startTour = function (manual) {
+    if (!window.TOUR) return;
+    var admin = A.isAdmin();
+    var steps = [
+      { title: t("Добро пожаловать в SchoolTest"), text: t("Покажем главное за минуту. Тур можно пропустить и пройти позже: «Оформление» → «Пройти краткий тур».") },
+      { sel: ".side nav, .side .nav", title: t("Меню"), text: t("Тесты, задания, результаты и отчёты. Разделы собраны в группы.") },
+      { sel: ".tabbar", optional: true, title: t("Нижнее меню"), text: t("На узком экране главные разделы — внизу.") },
+      { sel: ".spot-btn", title: t("Поиск"), text: t("Ctrl+K — быстрый переход к любому разделу, тесту или классу.") }
+    ];
+    if (admin) steps.push({ sel: ".side a[href='#/admin']", optional: true, title: t("Администрирование"), text: t("Пользователи, классы, настройки, связь с SchoolGrade, сертификат и резервные копии — на вкладках одного раздела.") });
+    steps.push({ sel: ".side a[href='#/help']", optional: true, title: t("Справка"), text: t("Подробная инструкция по каждому разделу и кнопка «Техподдержка».") });
+    steps.push({ sel: ".who a[href='#/appearance']", optional: true, title: t("Оформление и язык"), text: t("Тема, размер шрифта, плотность и язык интерфейса (русский или белорусский).") });
+    TOUR.run(steps, { onDone: function () { if (!manual || !A.me.user.tour_done) { A.me.user.tour_done = true; api("POST", "/api/me/tour", {}).catch(function () {}); } } });
+  };
 
   /* ---------------- вход ---------------- */
   function logout() {
@@ -299,6 +357,7 @@ var A = window.A = { routes: {}, me: null };
       A.me = me;
       var saved = ST.savedLang();
       ST.setLang(saved || me.settings.lang || "ru");
+      if (window.I18N && I18N.setTerms) I18N.setTerms(me.terms);   // 2.0: группа, преподаватель… для колледжа и ВУЗа
       if (me.user.must_change) return mustChange();
       var app = document.getElementById("app");
       app.innerHTML = "";
@@ -306,6 +365,7 @@ var A = window.A = { routes: {}, me: null };
       MAIN = h("main", { class: "main" });
       app.appendChild(h("div", { class: "shell" }, SIDE, MAIN));
       render();
+      if (!me.user.tour_done) setTimeout(function () { A.startTour(false); }, 400);
       if (me.user.role === "admin") api("GET", "/api/update_check", null, { timeout: 15000 }).then(function (u) {
         A.updateInfo = u;
         if (u && u.newer && parseHash().name === "tests") render();

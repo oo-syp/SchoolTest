@@ -18,7 +18,9 @@
 <link rel="stylesheet" href="/app.css">
 <link rel="stylesheet" href="/exam.css">
 <link rel="stylesheet" href="/ios.css" data-ios="1">
+<link rel="stylesheet" href="/ui.css">
 <script>try{if(localStorage.getItem("st-design")==="classic"){document.querySelector("link[data-ios]").disabled=true;document.documentElement.setAttribute("data-design","classic")}}catch(e){}</script>
+<script>try{var f=localStorage.getItem("st-fs"),d=localStorage.getItem("st-dense");if(f)document.documentElement.setAttribute("data-fs",f);if(d)document.documentElement.setAttribute("data-dense",d)}catch(e){}</script>
 <script>try{var t=localStorage.getItem("st-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}</script>
 </head>
 <body>
@@ -27,15 +29,20 @@
 <script src="/katex/katex.min.js"></script>
 <script src="/katex/auto-render.min.js"></script>
 <script src="/i18n_be.js"></script>
+<script src="/i18n.js"></script>
+<script src="/tour.js"></script>
 <script src="/common.js"></script>
 <script src="/icons_data.js"></script>
 <script src="/icons.js"></script>
+<script src="/ui.js"></script>
+<script src="/qr.js"></script>
 <script src="/questions.js"></script>
 <script src="/psy_view.js"></script>
 <script src="/exam_blank.js"></script>
 <script src="/exam_sheet.js"></script>
 <script src="/app_core.js"></script>
 <script src="/app_tests.js"></script>
+<script src="/app_catalog.js"></script>
 <script src="/app_editor.js"></script>
 <script src="/app_runs.js"></script>
 <script src="/app_dynamics.js"></script>
@@ -45,5 +52,7 @@
 <script src="/app_surveys.js"></script>
 <script src="/app_exam.js"></script>
 <script src="/app_years.js"></script>
+<script src="/app_refs.js"></script>
+<script src="/app_quick.js"></script>
 </body>
 </html>

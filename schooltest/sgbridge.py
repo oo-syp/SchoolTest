@@ -23,6 +23,14 @@ from .web import router, ApiError, FileResponse, db, need, need_admin, fio
 TIMEOUT = 15
 
 
+def _sent_ts(v):
+    """runs.sg_sent объявлен как TEXT, а пишется time.time(): отдаём число (секунды) или None."""
+    try:
+        return float(v) if v not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _cfg():
     sg = db().get_setting("sg") or {}
     need(sg.get("url") and sg.get("key"), "Связь с SchoolGrade не настроена (Администрирование → SchoolGrade)", 400)
@@ -117,7 +125,7 @@ def api_run_sg_info(req, rid):
     marks, skipped = run_marks(r)
     out = {"class": c["name"], "class_sg_id": c["sg_id"], "marks": marks, "skipped": skipped,
            "date": time.strftime("%Y-%m-%d", time.localtime(r["created_at"])), "title": r["title"],
-           "sent": r["sg_sent"], "assignments": [], "network": False}
+           "sent": _sent_ts(r["sg_sent"]), "assignments": [], "network": False}
     sg = db().get_setting("sg") or {}
     if sg.get("url") and sg.get("key") and sg.get("export_marks", True):
         out["network"] = True
@@ -163,3 +171,38 @@ def api_run_sg_file(req, rid):
            "date": time.strftime("%Y-%m-%d", time.localtime(r["created_at"])), "title": r["title"], "marks": marks}
     name = "Отметки_%s_%s.sgmarks.json" % (re.sub(r"[^\w\-]+", "_", c["name"]), time.strftime("%d.%m.%Y", time.localtime(r["created_at"])))
     return FileResponse(json.dumps(doc, ensure_ascii=False, indent=1).encode("utf-8"), name, "application/json")
+
+
+# ------------------------------------------------------------------ 2.0: рассадка по ПК из SchoolGrade
+def seating_options(r):
+    """Варианты рассадки класса запуска (по предметам SchoolGrade): сначала по сети, иначе из последней синхронизации/файла."""
+    c = _class_sg(r)
+    if not c or not c.get("sg_id"):
+        return []
+    sg = db().get_setting("sg") or {}
+    if sg.get("url") and sg.get("key"):
+        try:
+            res = call("GET", "/api/ext/seating?class_id=%d" % int(c["sg_id"]))
+            opts = res.get("seating") or []
+            allv = db().get_setting("sg_seating") or {}
+            allv[str(c["sg_id"])] = opts
+            db().set_setting("sg_seating", allv)
+            return opts
+        except Exception:  # noqa — нет связи: берём сохранённую
+            pass
+    return (db().get_setting("sg_seating") or {}).get(str(c["sg_id"])) or []
+
+
+def pick_seating(r, opts, want=None):
+    """Выбрать рассадку: указанную, иначе по предмету теста, иначе единственную."""
+    if not opts:
+        return None
+    if want:
+        for o in opts:
+            if str(o.get("assignment_id")) == str(want):
+                return o
+    subj = ((A.snapshot_for(r["id"]) or {}).get("test") or {}).get("subject") or ""
+    same = [o for o in opts if subj and (o.get("subject") or "").lower() == subj.lower()]
+    if len(same) == 1:
+        return same[0]
+    return opts[0] if len(opts) == 1 else None

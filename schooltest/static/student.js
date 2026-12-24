@@ -13,6 +13,7 @@
   var TERMS = {
     school: { cls: "класса", list: "Выберите себя в списке класса" },
     vuz: { cls: "группы", list: "Выберите себя в списке группы" },
+    college: { cls: "группы", list: "Выберите себя в списке группы" },
     enterprise: { cls: "подразделения", list: "Выберите себя в списке" }
   };
 
@@ -658,10 +659,13 @@
     drawNav();
     if (secs() && (secNow() === 0 || cur < 0 || !qAt(cur))) { drawSectionIntro(); return; }
     var q = qAt(cur);
+    // 2.0: пара «больше всего / меньше всего» (анкета Басса) — на одном экране в две колонки
+    if (q && q.pair === "least" && S.free_nav && qAt(cur - 1) && qAt(cur - 1).pair === "most") { cur -= 1; q = qAt(cur); }
+    var q2 = q && q.pair === "most" && S.free_nav && qAt(cur + 1) && qAt(cur + 1).pair === "least" ? qAt(cur + 1) : null;
     body.innerHTML = "";
     if (!q) { body.appendChild(h("div", { class: "qcard" }, t("Вопрос не найден"))); return; }
     var resp = pending[q.id] !== undefined ? pending[q.id] : (S.responses[q.id] || null);
-    var el = ST.renderQuestion(q, resp, {
+    var el = q2 ? pairBlock(q, q2) : ST.renderQuestion(q, resp, {
       media: function (id) { return "/api/s/media/" + id + "?a=" + S.attempt_id; },
       onChange: function (r) {
         S.responses[q.id] = r;
@@ -713,6 +717,10 @@
     if (secs()) {
       var av0 = secList(), info0 = secInfo();
       numTxt = ST.tf("Задание {0} из {1}", av0.indexOf(cur) + 1, av0.length) + (info0 ? " · " + info0.title : "");
+    } else if (q2) {
+      var pk = 0, pn = 0;
+      for (var pi = 0; pi < S.total; pi++) { var pq = qAt(pi); if (pq && pq.pair === "least") continue; pn++; if (pi <= cur) pk++; }
+      numTxt = ST.tf("{0} из {1}", pk, pn);
     } else numTxt = ST.tf(S.psy ? "{0} из {1}" : "Вопрос {0} из {1}", cur + 1, S.total);
     var card = h("div", { class: "qcard" + (q.type === "code" ? " code-wide" : "") },
       h("div", { class: "qnum" }, h("b", null, numTxt),
@@ -721,6 +729,43 @@
     body.appendChild(card);
     updFoot(q);
     window.scrollTo(0, 0);
+  }
+
+  function respOf(q) { return pending[q.id] !== undefined ? pending[q.id] : (S.responses[q.id] || null); }
+  function pairBlock(q1, q2) {
+    var wrap = h("div", { class: "psy-pair" });
+    wrap.appendChild(h("div", { class: "qtext", html: ST.fmt(q1.text) }));
+    var cols = h("div", { class: "psy-pair-cols" });
+    wrap.appendChild(cols);
+    function col(q, other) {
+      var r = respOf(q);
+      return ST.renderQuestion(q, r, {
+        onChange: function (nr) {
+          S.responses[q.id] = nr;
+          markAnswered(q, nr);
+          var o = respOf(other);
+          if (q === q1 && o && o.choice != null && String(o.choice) === String(nr.choice)) {   // выбранный «больше всего» нельзя оставить «меньше всего»
+            S.responses[other.id] = {};
+            markAnswered(other, {});
+            queueSave(other.id, {}, 0);
+          }
+          queueSave(q.id, nr, 0);
+          draw();
+          updNavBtn(q);
+          updFoot(q1);
+          var a = respOf(q1), b = respOf(q2);
+          if (a && a.choice != null && b && b.choice != null && q === q2) setTimeout(function () { if (qAt(cur) === q1) step(1); }, 250);
+        },
+        disableOption: q === q2 ? function (o) { var m = respOf(q1); return !!(m && m.choice != null && String(m.choice) === String(o.id)); } : null
+      });
+    }
+    function draw() {
+      cols.innerHTML = "";
+      cols.appendChild(col(q1, q2));
+      cols.appendChild(col(q2, q1));
+    }
+    draw();
+    return wrap;
   }
 
   function updNavBtn(q) {
@@ -741,7 +786,12 @@
       go(av[k + d]);
       return;
     }
-    if (cur + d >= 0 && cur + d < S.total) go(cur + d);
+    var n = cur + d;
+    var qq = qAt(cur);
+    if (d > 0 && qq && qq.pair === "most" && qAt(cur + 1) && qAt(cur + 1).pair === "least") n = cur + 2;
+    if (d < 0 && qAt(n) && qAt(n).pair === "least" && qAt(n - 1) && qAt(n - 1).pair === "most") n -= 1;
+    if (n >= 0 && n < S.total) go(n);
+    else if (d > 0 && n >= S.total) { drawQuestion(); }
   }
 
   function updFoot(q) {
@@ -756,12 +806,13 @@
         lastInSec ? t("Закончить субтест") + " →" : (isAnswered(q.id) ? t("Далее") + " →" : t("Пропустить") + " →")));
       return;
     }
-    var last = cur >= S.total - 1;
+    var pairQ = q.pair === "most" && qAt(cur + 1) && qAt(cur + 1).pair === "least" ? qAt(cur + 1) : null;
+    var last = cur >= S.total - (pairQ ? 2 : 1);
     if (S.free_nav) {
-      foot.appendChild(h("button", { type: "button", disabled: cur === 0 || null, onclick: function () { go(cur - 1); } }, t("Назад")));
+      foot.appendChild(h("button", { type: "button", disabled: cur === 0 || null, onclick: function () { step(-1); } }, t("Назад")));
       foot.appendChild(h("div", { class: "sp" }));
-      if (!last) foot.appendChild(h("button", { type: "button", class: "pri", onclick: function () { go(cur + 1); } },
-        isAnswered(q.id) ? t("Далее") + " →" : t("Пропустить") + " →"));
+      if (!last) foot.appendChild(h("button", { type: "button", class: "pri", onclick: function () { step(1); } },
+        isAnswered(q.id) && (!pairQ || isAnswered(pairQ.id)) ? t("Далее") + " →" : t("Пропустить") + " →"));
       else foot.appendChild(h("button", { type: "button", class: "pri", onclick: askFinish }, t("Завершить тест")));
     } else {
       foot.appendChild(h("div", { class: "sp" }));

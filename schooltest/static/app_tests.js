@@ -66,18 +66,19 @@
     var vsw = h("div", { class: "vswitch" });
     function drawSwitch() {
       vsw.innerHTML = "";
-      [["tiles", "\u25A6", t("Плитки")], ["compact", "\u25A4", t("Компактные плитки")], ["list", "\u2630", t("Список")]].forEach(function (v) {
+      [["tiles", "table-cells-large", t("Плитки")], ["compact", "table-cells", t("Компактные плитки")], ["list", "list", t("Список")]].forEach(function (v) {
         vsw.appendChild(h("button", { class: view === v[0] ? "on" : "", title: v[2], onclick: function () {
           view = v[0]; try { localStorage.setItem("st_tests_view", view); } catch (e) { }
           drawSwitch(); if (box._draw) box._draw();
-        } }, v[1]));
+        }, "aria-label": v[2], "data-ico": v[1] }, window.ICO ? ICO.ico(v[1]) : v[2]));
       });
     }
     drawSwitch();
     A.head(box, arch ? t("Архив тестов") : t("Тесты"), A.isAdmin() ? t("Администратор видит тесты всех пользователей") : null, [
       vsw,
       h("button", { class: "pri", onclick: newTest }, "\uFF0B " + t("Создать тест")),
-      h("button", { onclick: importDialog }, "\u2B06 " + t("Импорт теста"))]);
+      h("button", { onclick: importDialog }, "\u2B06 " + t("Импорт теста")),
+      h("a", { class: "btn", href: "#/catalog" }, ICO.ico("book-open", "mr"), t("Каталог тестов"))]);
     var search = h("input", { type: "search", placeholder: t("Поиск по названию или предмету"), style: { minWidth: "260px" } });
     var own = A.select([["all", t("Все доступные")], ["mine", t("Только мои")], ["shared", t("Общие (других учителей)")]], "all");
     var list = h("div");
@@ -277,7 +278,7 @@
     var title = h("input", { type: "text", style: { width: "100%" } });
     var subj = h("input", { type: "text" });
     var grade = h("input", { type: "number", min: 1, max: 11, style: { width: "90px" } });
-    ST.modal(t("Новый тест"), h("div", { class: "form" }, A.field(t("Название"), title, "wide"), A.field(t("Предмет"), subj),
+    ST.modal(t("Новый тест"), h("div", { class: "form" }, A.field(t("Название"), title, "wide"), A.field(t("Предмет"), A.subjectList(subj)),
       A.isSchool() ? A.field(t("Класс (параллель)"), grade) : null),
       [{ text: t("Отмена"), value: null }, { text: t("Создать"), value: 1, cls: "pri" }]).then(function (v) {
       if (!v) return;
@@ -489,6 +490,7 @@
         h("button", { class: "ghost", title: t("Условия и ключ для печати; формулы сохраняются"), onclick: function () { ST.download("/api/tests/" + T.id + "/export?format=tex"); } }, "⬇ LaTeX"),
         h("button", { class: "ghost", onclick: function () { ST.download("/api/tests/" + T.id + "/export?format=md"); } }, "⬇ Markdown"),
         h("button", { onclick: function () { api("POST", "/api/tests/" + T.id + "/copy", {}).then(function (r) { ST.toast(t("Копия создана")); A.go("#/test/" + r.id); }).catch(A.err); } }, t("Копия"))];
+      if (edit && T.questions && A.shareTest) acts.push(h("button", { onclick: function () { A.shareTest(T); } }, ICO.ico("share-nodes", "mr"), t("Поделиться в каталоге")));
       if (edit) acts.push(h("button", { class: "danger", onclick: function () { delTest(T); } }, t("Удалить")));
       A.head(box, T.title, [T.subject, T.grade ? ST.tf("{0} класс", T.grade) : null, !edit ? "👤 " + T.owner : null].filter(Boolean).join(" · "), acts);
       if (!edit) box.appendChild(h("div", { class: "infobox" }, t("Это тест другого учителя. Его можно провести или сделать копию, чтобы изменить.")));
@@ -578,7 +580,7 @@
 
     var form = h("div", null,
       h("div", { class: "card" }, h("h2", { style: { marginTop: 0 } }, t("Описание")),
-        h("div", { class: "form" }, A.field(t("Название"), title, "wide"), A.field(t("Предмет"), subj),
+        h("div", { class: "form" }, A.field(t("Название"), title, "wide"), A.field(t("Предмет"), A.subjectList(subj)),
           A.isSchool() ? A.field(t("Класс (параллель)"), grade) : null, A.field(t("Описание или инструкция"), desc, "wide")), shared),
       h("div", { class: "card" }, h("h2", { style: { marginTop: 0 } }, t("Оценивание")),
         A.isEnterprise() ? h("div", { class: "form" }, A.field(t("Итог теста"), rk), A.field(t("Порог «сдал» / «зачтено», %"), pass)) : null,

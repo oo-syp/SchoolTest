@@ -59,6 +59,8 @@
       if (R.mode === "online") tabs.push(["check", "#/run/" + id + "/check", t("Проверка") + (R.pending ? " (" + R.pending + ")" : "")]);
       tabs.push(["results", "#/run/" + id + "/results", t("Результаты")]);
       if (R.mode === "online") tabs.push(["analysis", "#/run/" + id + "/analysis", t("Анализ вопросов")]);
+      if (R.mode === "online" && R.kind !== "psy") tabs.push(["qstats", "#/run/" + id + "/qstats", t("Качество вопросов")]);
+      if (R.mode === "online") tabs.push(["pcs", "#/run/" + id + "/pcs", t("Компьютеры")]);
       if (R.mode === "online" && R.peer) tabs.push(["peer", "#/run/" + id + "/peer", t("Взаимопроверка")]);
       if (R.mode === "online") tabs.push(["doubts", "#/run/" + id + "/doubts", t("Сомнения")]);
       if (A.isSchool()) tabs.push(["sg", "#/run/" + id + "/sg", t("В журнал SchoolGrade")]);
@@ -69,6 +71,8 @@
       else if (tab === "check") return check(pane, R);
       else if (tab === "results") return report(pane, "/api/runs/" + id + "/results");
       else if (tab === "analysis") return report(pane, "/api/runs/" + id + "/analysis");
+      else if (tab === "qstats") return qstats(pane, R);
+      else if (tab === "pcs") return pcsTab(pane, R, null);
       else if (tab === "peer") return report(pane, "/api/runs/" + id + "/peer");
       else if (tab === "doubts") return report(pane, "/api/runs/" + id + "/doubts");
       else if (tab === "sg") return sgTab(pane, R);
@@ -78,6 +82,53 @@
 
   function report(pane, url) {
     return api("GET", url).then(function (rep) { pane.appendChild(A.reportView(rep, url + "?format=xlsx")); });
+  }
+
+  // 2.0: качество вопросов — по этому запуску или по всем запускам теста; сравнение классов
+  function qstats(pane, R) {
+    var mode = "run";
+    var body = h("div");
+    var seg = h("div", { class: "apr-seg" });
+    function sw(m) { mode = m; Array.prototype.forEach.call(seg.children, function (b) { b.className = b.dataset.m === m ? "pri" : ""; }); load(); }
+    [["run", t("Этот запуск")], ["all", t("Все запуски теста")], ["cmp", t("Сравнение классов")]].forEach(function (x) {
+      var b = h("button", { onclick: function () { sw(x[0]); } }, x[1]); b.dataset.m = x[0]; seg.appendChild(b);
+    });
+    seg.children[0].className = "pri";
+    pane.appendChild(h("div", { class: "bar" }, seg));
+    pane.appendChild(body);
+    function load() {
+      body.innerHTML = "";
+      var url = mode === "run" ? "/api/runs/" + R.id + "/qstats" : (mode === "all" ? "/api/tests/" + R.test_id + "/qstats" : "/api/tests/" + R.test_id + "/compare");
+      api("GET", url).then(function (rep) {
+        body.appendChild(A.reportView(rep, url + "?format=xlsx"));
+        (rep.footer || []).forEach(function (f) { body.appendChild(h("p", { class: "hint" }, f)); });
+        var hi = rep.headers.indexOf(t("Подсказки"));
+        if (hi < 0) hi = rep.headers.length - 1;
+        if (mode !== "cmp") Array.prototype.forEach.call(body.querySelectorAll("tbody tr"), function (tr) {
+          var td = tr.children[hi]; if (td && td.textContent) td.classList.add("warn-text");
+        });
+      }).catch(A.err);
+    }
+    load();
+  }
+
+  // 2.0: кто за каким ПК проходил тест, сверка с рассадкой SchoolGrade
+  function pcsTab(pane, R, seating) {
+    var url = "/api/runs/" + R.id + "/pcs" + (seating ? "?seating=" + seating : "");
+    return api("GET", url).then(function (rep) {
+      pane.innerHTML = "";
+      if (rep.seatings && rep.seatings.length > 1) {
+        var sel = h("select", { onchange: function () { pcsTab(pane, R, sel.value); } },
+          [h("option", { value: "" }, t("— выберите —"))].concat(rep.seatings.map(function (o) { return h("option", { value: o.id }, o.name); })));
+        sel.value = rep.seating || "";
+        pane.appendChild(h("div", { class: "bar" }, A.field(t("Рассадка SchoolGrade по предмету"), sel)));
+      }
+      if (rep.mismatch) pane.appendChild(h("div", { class: "warnbox" }, ST.tf("Не за своим компьютером: {0}", rep.mismatch)));
+      pane.appendChild(A.reportView(rep, url + (seating ? "&" : "?") + "format=xlsx"));
+      Array.prototype.forEach.call(pane.querySelectorAll("tbody tr"), function (tr) {
+        if (tr.children[5] && tr.children[5].textContent === t("нет")) tr.classList.add("row-warn");
+      });
+    }).catch(A.err);
   }
 
   function extend(R, sid, name) {

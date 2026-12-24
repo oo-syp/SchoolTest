@@ -225,3 +225,12 @@ td.acts button,td.acts .btn{margin-left:4px}
   .tcard{padding:10px 12px;gap:3px}
   .tcard h3{font-size:15px}
 }
+
+/* 2.0: единый раздел «Администрирование» — заголовок вкладки не повторяем */
+.adm-sub>.pagehead:first-child h1{display:none}
+.adm-sub>.pagehead:first-child .sub{margin-top:0}
+.adm-tabs a{display:inline-flex;align-items:center}
+
+/* 2.0: качество вопросов, компьютеры */
+td.warn-text { color: #b4561b; }
+tr.row-warn td { background: rgba(255, 159, 10, .12); }

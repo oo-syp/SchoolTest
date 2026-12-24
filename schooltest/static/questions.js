@@ -114,6 +114,43 @@
     body.appendChild(wrap);
   };
 
+  RENDER.num = function (q, resp, body, ctx, changed, ro, rv) {
+    var inp = h("input", { type: "text", inputmode: "decimal", autocomplete: "off", spellcheck: "false", readonly: ro || null,
+                           "aria-label": t("Ответ"), class: "numin" });
+    inp.value = resp.value || "";
+    inp.addEventListener("input", function () { resp.value = inp.value; changed(); });
+    var row = h("label", { class: "field" }, inp, q.unit ? h("span", { class: "unit" }, " " + q.unit) : null);
+    if (rv && rv.correct && rv.correct.value !== undefined) row.appendChild(h("span", { class: "rv-right" }, "✓ " + rv.correct.value + (rv.correct.unit ? " " + rv.correct.unit : "")));
+    body.appendChild(row);
+    if (!ro) body.appendChild(h("div", { class: "hint" }, t("Дробную часть можно писать через запятую или точку.")));
+  };
+
+  RENDER.matrix = function (q, resp, body, ctx, changed, ro, rv) {
+    resp.cells = resp.cells || {};
+    var right = rv && rv.correct ? rv.correct.cells || {} : null;
+    var tbl = h("table", { class: "matrix" });
+    tbl.appendChild(h("tr", null, h("th"), q.cols.map(function (c) { return h("th", null, c.text); })));
+    q.rows.forEach(function (r) {
+      var tr = h("tr", null, h("th", { scope: "row" }, r.text));
+      q.cols.forEach(function (c) {
+        var cb = h("input", { type: "checkbox", disabled: ro || null, "aria-label": r.text + " — " + c.text });
+        cb.checked = (resp.cells[r.id] || []).indexOf(c.id) >= 0;
+        cb.addEventListener("change", function () {
+          var cur = (resp.cells[r.id] || []).filter(function (x) { return x !== c.id; });
+          if (cb.checked) cur.push(c.id);
+          resp.cells[r.id] = cur;
+          changed();
+        });
+        var td = h("td", null, cb);
+        if (right) td.className = ((right[r.id] || []).indexOf(c.id) >= 0) === cb.checked ? "right" : "wrong";
+        tr.appendChild(td);
+      });
+      tbl.appendChild(tr);
+    });
+    body.appendChild(h("div", { class: "hint" }, t("Отметьте галочкой ячейки, где утверждение верно")));
+    body.appendChild(h("div", { style: { overflowX: "auto" } }, tbl));
+  };
+
   RENDER.match = function (q, resp, body, ctx, changed, ro, rv) {
     resp.pairs = resp.pairs || {};
     var right = q.right;
@@ -389,7 +426,8 @@
       left.textContent = mx ? ST.tf("Выбрано {0} из {1}", resp.choices.length, mx) : ST.tf("Выбрано: {0}", resp.choices.length);
     }
     opts.forEach(function (o) {
-      var b = h("button", { type: "button", class: "psy-opt" + (on(o) ? " on" : ""), disabled: ro || null,
+      var off = !!(ctx.disableOption && ctx.disableOption(o));   // 2.0: Басс — вариант «больше всего» нельзя выбрать как «меньше всего»
+      var b = h("button", { type: "button", class: "psy-opt" + (on(o) ? " on" : "") + (off ? " off" : ""), disabled: ro || off || null,
                             "aria-pressed": on(o) ? "true" : "false" }, o.text);
       b.addEventListener("click", function () {
         if (multi) {
@@ -624,7 +662,7 @@
   }
 
   ST.TYPE_NAMES = {
-    single: "Один верный ответ", multi: "Несколько верных ответов", short: "Короткий ответ", match: "Соответствие",
+    single: "Один верный ответ", multi: "Несколько верных ответов", short: "Короткий ответ", num: "Числовой ответ", matrix: "Таблица да/нет", match: "Соответствие",
     order: "Порядок", chrono: "Хронологическая рулетка", cloze: "Пропуски в тексте", likert: "Шкала Ликерта (опрос)",
     essay: "Развёрнутый ответ", file: "Практическое задание с файлом", code: "Код (программирование)", psy: ""
   };

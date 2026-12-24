@@ -10,6 +10,24 @@
 from .web import router, db, need, is_admin
 from . import api_tests
 
+KINDS = ("test", "psy")
+
+
+def _body(req):
+    """2.0: неверный запрос — понятная ошибка 400, а не 500."""
+    d = req.json()
+    need(isinstance(d, dict), "Неверный запрос", 400)
+    return d
+
+
+def _name(d):
+    name = d.get("name")
+    need(name is None or isinstance(name, str), "Название папки — текст", 400)
+    name = (name or "").strip()
+    need(name, "Укажите название папки", 400)
+    need(len(name) <= 120, "Название папки — не длиннее 120 символов", 400)
+    return name
+
 
 def _uid(req):
     return req.user["id"] if req.user else None
@@ -84,10 +102,10 @@ def api_folders_list(req):
 @router.route("POST", "/api/folders")
 def api_folder_add(req):
     need(req.user and req.user["role"] in ("teacher", "psychologist", "admin"), "Недостаточно прав")
-    d = req.json()
-    name = (d.get("name") or "").strip()
-    need(name, "Укажите название папки", 400)
+    d = _body(req)
+    name = _name(d)
     kind = d.get("kind") or "test"
+    need(kind in KINDS, "Неизвестный раздел папки", 400)
     personal = 1 if d.get("personal") else 0
     parent_id = d.get("parent_id") or None
     if parent_id is not None:
@@ -104,12 +122,10 @@ def api_folder_add(req):
 def api_folder_put(req, fid):
     f = _folder(fid)
     need(can_manage(f, req), "Изменять эту папку может только её владелец или администратор")
-    d = req.json()
+    d = _body(req)
     row = {}
     if "name" in d:
-        name = (d.get("name") or "").strip()
-        need(name, "Укажите название папки", 400)
-        row["name"] = name
+        row["name"] = _name(d)
     if "parent_id" in d:
         pid = d.get("parent_id") or None
         if pid is not None:
@@ -123,7 +139,10 @@ def api_folder_put(req, fid):
             pid = parent["id"]
         row["parent_id"] = pid
     if "sort" in d:
-        row["sort"] = int(d["sort"] or 0)
+        try:
+            row["sort"] = int(d["sort"] or 0)
+        except (TypeError, ValueError):
+            need(False, "Порядок — целое число", 400)
     if row:
         db().update("folders", f["id"], row)
         db().audit(req.user, req.ip, "folder_edit", f["name"] + (" → " + row["name"] if row.get("name") else ""))
@@ -147,11 +166,12 @@ def api_folder_delete(req, fid):
 def api_test_move(req, tid):
     """Переместить тест в папку (null — в корень)."""
     t = api_tests.get_test(tid, req, write=True)
-    d = req.json()
+    d = _body(req)
     fid = d.get("folder_id") or None
     if fid is not None:
         f = _folder(fid)
         need(visible(f, req), "Папка не найдена", 404)
+        need(f["kind"] == "test", "Папка другого раздела", 400)
         need(not f["personal"] or f["owner_id"] == t["owner_id"] or is_admin(req),
              "В личную папку можно положить только тесты её владельца", 400)
         fid = f["id"]

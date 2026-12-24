@@ -1,86 +1,102 @@
 @echo off
 rem ============================================================
-rem  Сборка SchoolTest.exe (один файл) для Windows 7 - 11
-rem  Требуется Python 3.8.10 (лучше 32-битный - работает и на x86, и на x64)
+rem  Сборка SchoolTest 2.x для Windows 7 - 11: x86 и x64
+rem  Нужен Python 3.8.10 (последний для Windows 7):
+rem    32-битный - обязательно (Windows x86 executable installer),
+rem    64-битный - по желанию (Windows x86-64 executable installer).
 rem  https://www.python.org/downloads/release/python-3810/
 rem
-rem  Без интернета: положите файлы .whl в папку wheels\ (см. README).
-rem  Если мешает прокси: set ST_NO_PROXY=1 перед запуском.
+rem  Результат - папка dist\release (всё выложить в выпуск GitHub):
+rem    SchoolTest_<версия>_x86.zip, SchoolTest_<версия>_x64.zip, SchoolTest.exe (32 бит),
+rem    SHA256SUMS.txt и SHA256SUMS.sig - подпись выпуска.
+rem  Ключ подписи: %USERPROFILE%\SchoolRelease\syp_release_ed25519.key
+rem  (создаётся при первой сборке; сделайте копию, без него обновления не установятся).
+rem
+rem  Без интернета: положите файлы .whl в папку wheels\ (см. BUILD.md).
+rem  Если мешает прокси: set SG_NO_PROXY=1 перед запуском.
 rem ============================================================
 setlocal
 cd /d "%~dp0"
 
 where py >nul 2>nul
-if %errorlevel%==0 (set PY=py -3.8) else (set PY=python)
-
-%PY% -c "import sys; assert sys.version_info[:2]==(3,8), sys.version" 2>nul
 if errorlevel 1 (
-  echo [!] Нужен Python 3.8 - последняя версия, поддерживающая Windows 7.
-  echo     Если собрать на более новом Python, exe не запустится на Windows 7.
-  echo     Продолжить всё равно? Ctrl+C - отмена.
-  pause
+  echo [!] Не найден py launcher. Установите Python 3.8.10 с отмеченным "py launcher".
+  goto :err
 )
-
-if not exist .venv (
-  echo Создание виртуального окружения...
-  %PY% -m venv .venv || goto :err
-)
-call .venv\Scripts\activate.bat
-
-python -c "import struct,sys; sys.exit(0 if struct.calcsize('P')==4 else 1)"
+py -3.8-32 -c "import sys" 2>nul
 if errorlevel 1 (
-  echo [i] Python 64-битный: exe будет работать только на 64-битных Windows.
-  echo     Для 32-битных Windows 7 соберите на 32-битном Python 3.8.10.
+  echo [!] Не найден 32-битный Python 3.8 ^(py -3.8-32^). Он нужен для Windows 7 x86.
+  goto :err
+)
+set HAVE64=1
+py -3.8-64 -c "import sys" 2>nul
+if errorlevel 1 (
+  set HAVE64=0
+  echo [i] 64-битный Python 3.8 не найден - соберу только x86 ^(он работает и на x64^).
 )
 
 rem --- прокси: старый pip не понимает адрес прокси вида https://...
-if "%ST_NO_PROXY%"=="1" (
+if "%SG_NO_PROXY%"=="1" (
   set HTTP_PROXY=
   set HTTPS_PROXY=
   set NO_PROXY=*
 ) else (
-  python tools\fix_proxy.py > "%TEMP%\st_proxy.cmd"
+  py -3.8-32 tools\fix_proxy.py > "%TEMP%\st_proxy.cmd"
   call "%TEMP%\st_proxy.cmd"
 )
 
-if exist wheels\*.whl (
-  echo Установка из локальной папки wheels\ ...
-  python -m pip install --no-index --find-links wheels -r requirements-dev.txt || goto :pipfail
-) else (
-  echo Обновление pip...
-  python -m pip install --upgrade "pip<25" || echo [!] pip не обновился, пробуем дальше...
-  python -m pip install -r requirements-dev.txt || goto :pipfail
-)
+rem --- ключ подписи: открытый ключ записывается в программу до сборки
+py -3.8-32 tools\release.py write-key schooltest || goto :err
 
-rem прокси нужен был только для pip
+call :build x86 -3.8-32 || goto :err
+if "%HAVE64%"=="1" call :build x64 -3.8-64 || goto :err
+
 set HTTP_PROXY=
 set HTTPS_PROXY=
-set NO_PROXY=127.0.0.1,localhost
-
-echo Автотесты пропущены (сборка без проверки компиляторов и тестов).
-echo Если нужна проверка перед сборкой, запустите отдельно: python -m unittest discover tests
-
-echo Сборка...
-if exist build rmdir /s /q build
-if exist dist\SchoolTest.exe del /q dist\SchoolTest.exe
-pyinstaller --noconfirm --clean SchoolTest.spec || goto :err
+py -3.8-32 tools\release.py package SchoolTest schooltest || goto :err
+py -3.8-32 tools\release.py sign || goto :err
 
 echo.
 echo ============================================================
-echo  Готово: dist\SchoolTest.exe
-echo  Скопируйте exe в отдельную папку на компьютере-сервере.
-echo  Рядом будет создана папка SchoolTest_data с базой.
+echo  Готово: папка dist\release
+echo  Выложите в выпуск GitHub ВСЕ файлы из неё, включая
+echo  SHA256SUMS.txt и SHA256SUMS.sig - без них программы 2.0
+echo  не установят обновление автоматически.
 echo ============================================================
 pause
+exit /b 0
+
+rem ------------------------------------------------------------
+:build
+echo.
+echo ===== Сборка %1 =====
+if not exist .venv-%1 (
+  py %2 -m venv .venv-%1 || exit /b 1
+)
+if exist wheels\*.whl (
+  .venv-%1\Scripts\python -m pip install --no-index --find-links wheels -r requirements-dev.txt || goto :pipfail
+) else (
+  .venv-%1\Scripts\python -m pip install --upgrade "pip<25" >nul 2>nul
+  .venv-%1\Scripts\python -m pip install -r requirements-dev.txt || goto :pipfail
+)
+if "%1"=="x86" (
+  echo Проверка ^(автотесты^)...
+  set NO_PROXY=127.0.0.1,localhost
+  .venv-%1\Scripts\python -m unittest discover tests || exit /b 1
+)
+if exist build\%1 rmdir /s /q build\%1
+if exist dist\%1\SchoolTest.exe del /q dist\%1\SchoolTest.exe
+.venv-%1\Scripts\pyinstaller --noconfirm --clean --distpath dist\%1 --workpath build\%1 SchoolTest.spec || exit /b 1
 exit /b 0
 
 :pipfail
 echo.
 echo [ОШИБКА] Не удалось скачать PyInstaller.
-echo  1) Отключите VPN / прокси (Параметры - Сеть - Прокси) и запустите снова, или
-echo  2) выполните: set ST_NO_PROXY=1  и затем build.bat, или
-echo  3) на другом компьютере скачайте файлы и положите в папку wheels\ :
-echo     py -3.8 -m pip download pyinstaller==5.13.2 -d wheels
+echo  1) Отключите VPN / прокси и запустите снова, или
+echo  2) Выполните: set SG_NO_PROXY=1  и затем build.bat, или
+echo  3) На другом компьютере скачайте файлы и положите в папку wheels\ :
+echo     py -3.8-32 -m pip download pyinstaller==5.13.2 -d wheels
+echo     py -3.8-64 -m pip download pyinstaller==5.13.2 -d wheels
 pause
 exit /b 1
 
