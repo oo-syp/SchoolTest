@@ -89,8 +89,11 @@ var A = window.A = { routes: {}, me: null };
     var box = h("div");
     if (A.isArchiveYear() && ["classes", "runs", "psy", "student", "psyres"].indexOf(r.name) >= 0)
       MAIN.appendChild(h("div", { class: "year-arch" }, ST.tf("Просмотр учебного года {0} (архив). Текущий год выбирается в левой панели.", A.year().name || "")));
+    if (A.isAdmin() && A.me.refs && A.me.refs.notice && r.name === "tests")
+      MAIN.appendChild(h("div", { class: "upd-banner" }, ST.tf("Справочник обновлён автоматически: выпуск {0}.", A.me.refs.notice.version), " ",
+        h("a", { href: "#/refs" }, t("Подробнее"))));
     if (A.isAdmin() && A.me.refs && A.me.refs.pending && r.name === "tests")
-      MAIN.appendChild(h("div", { class: "upd-banner" }, ST.tf("Доступно обновление справочника СЮП: выпуск {0}.", A.me.refs.pending.version), " ",
+      MAIN.appendChild(h("div", { class: "upd-banner" }, ST.tf("Доступно обновление справочника: выпуск {0}.", A.me.refs.pending.version), " ",
         h("a", { href: "#/refs" }, t("Посмотреть и принять"))));
     if (A.isAdmin() && A.updateInfo && A.updateInfo.newer && r.name === "tests")
       MAIN.appendChild(h("div", { class: "upd-banner" }, ST.tf("Доступна новая версия SchoolTest {0}.", A.updateInfo.latest), " ",

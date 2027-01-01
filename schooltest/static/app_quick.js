@@ -9,7 +9,7 @@
   /* ---------------- техподдержка СЮП ---------------- */
   A.supportUrl = function () {
     var ab = (A.me && A.me.about) || {};
-    return "https://id.oo-syp.ru/support.php?from=schooltest&ver=" + encodeURIComponent(ab.version || "") + "&bits=" + (ab.bits || 32) +
+    return ((A.me && A.me.refs && A.me.refs.support_url) || "https://id.syp.by/support.php") + "?from=schooltest&ver=" + encodeURIComponent(ab.version || "") + "&bits=" + (ab.bits || 32) +
       "&school=" + encodeURIComponent((A.me && A.me.settings && A.me.settings.school_name) || "");
   };
   A.supportDialog = function () {

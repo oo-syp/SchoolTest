@@ -106,6 +106,15 @@ def urls(port, host):
     return api_net.addresses(port) + ["http://127.0.0.1:%d" % port]
 
 
+def _refs_background(app):
+    """2.1: проверка справочников при запуске программы и затем раз в сутки (администратору открывать программу не нужно)."""
+    try:
+        from . import api_refs
+        api_refs.refs().start_background()
+    except Exception as e:  # noqa — справочник не должен мешать запуску
+        sys.stderr.write("Справочники: %s\n" % e)
+
+
 def start_server(app, cfg):
     """Запустить HTTP/HTTPS-сервер. Бросает OSError, если порт занят."""
     srv = ServerThread(app, cfg["host"], int(cfg["port"]))
@@ -113,6 +122,7 @@ def start_server(app, cfg):
     from . import api_net
     api_net.apply_tls()
     srv.start()
+    _refs_background(app)
     return srv
 
 
@@ -508,6 +518,12 @@ def _console_loop(srv):
         srv.stop()
 
 
+def _support_base(data_dir):
+    """Адрес формы техподдержки: из справочника (список «links») или встроенный на syp.by."""
+    from . import refs as _rf
+    return _rf.link_offline(data_dir, "support")
+
+
 def _support_url(data_dir):
     def url():
         import struct
@@ -521,7 +537,7 @@ def _support_url(data_dir):
             school = json.loads(v[0]) if v else ""
         except Exception:  # noqa
             pass
-        return "https://id.oo-syp.ru/support.php?" + urllib.parse.urlencode(
+        return _support_base(data_dir) + "?" + urllib.parse.urlencode(
             {"from": "schooltest", "ver": APP_VERSION, "bits": 64 if struct.calcsize("P") == 8 else 32, "school": school or ""})
     return url
 

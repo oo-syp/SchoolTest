@@ -1,4 +1,4 @@
-/* SchoolTest 2.0 — справочники СЮП: общий справочник, свои пункты учреждения, обновление */
+/* SchoolTest 2.0 — справочники: общий справочник, свои пункты учреждения, обновление */
 "use strict";
 (function () {
   var h = ST.h, t = ST.t, api = ST.api;
@@ -41,11 +41,13 @@
 
   A.route("refs", function (box, args, q) {
     if (!A.isAdmin()) return A.go("#/tests");
-    A.head(box, t("Справочники"), t("Общий справочник СЮП — тот же, что в SchoolGrade. Свои пункты учреждения хранятся в базе программы и не меняются при обновлении."));
+    A.head(box, t("Справочники"), t("Общий справочник — тот же, что в SchoolGrade. Свои пункты учреждения хранятся в базе программы и не меняются при обновлении."));
     return api("GET", "/api/refs").then(function (st) {
       var key = (q && q.list) || (st.lists[0] && st.lists[0].key);
       var auto = h("input", { type: "checkbox" }); auto.checked = !!st.auto_check;
       auto.addEventListener("change", function () { api("PUT", "/api/refs/settings", { auto_check: auto.checked }).then(function () { ST.toast(t("Сохранено")); }).catch(A.err); });
+      var inst = h("input", { type: "checkbox" }); inst.checked = !!st.auto_install;
+      inst.addEventListener("change", function () { api("PUT", "/api/refs/settings", { auto_install: inst.checked }).then(function () { ST.toast(t("Сохранено")); }).catch(A.err); });
       var file = h("input", { type: "file", accept: ".json,application/json", style: { display: "none" } });
       file.addEventListener("change", function () {
         var f = file.files[0]; if (!f) return;
@@ -59,10 +61,16 @@
         };
         rd.readAsText(f, "utf-8");
       });
-      var stat = h("div", { class: "set-card" }, h("h3", null, ico("book-bookmark"), t("Общий справочник СЮП")),
+      if (st.notice) box.appendChild(h("div", { class: "upd-banner" }, ico("circle-check"),
+        ST.tf("Справочник обновлён автоматически до выпуска {0}.", st.notice.version), " ",
+        st.notice.merge ? ST.tf("Свои пункты, совпадающие по названию с общими: {0}. Объединять их или нет — решаете вы.", st.notice.merge) + " " : "",
+        st.notice.merge ? h("a", { href: "#", onclick: function (e) { e.preventDefault(); api("GET", "/api/refs/merge").then(function (r) { return mergeDialog(r.merge); }).then(A.render).catch(A.err); } }, t("Показать совпадения")) : null, " ",
+        h("a", { href: "#", onclick: function (e) { e.preventDefault(); api("POST", "/api/refs/notice/dismiss", {}).then(reloadMe).then(A.render).catch(A.err); } }, t("Понятно"))));
+      var stat = h("div", { class: "set-card" }, h("h3", null, ico("book-bookmark"), t("Общий справочник")),
         row(t("Действующий выпуск"), (st.source === "update" ? t("Обновлён администратором") : t("Поставляется с программой")) + (st.date ? " · " + fmt(st.date) : ""), h("b", null, st.version)),
         row(t("Страна"), t("Изменить: вкладка «Настройки»"), h("span", null, t((st.countries || {})[st.country] || st.country))),
         row(t("Проверять обновления раз в сутки"), st.last_check ? t("Последняя проверка") + ": " + st.last_check + (st.last_error ? " — " + st.last_error : "") : t("Нужен доступ в интернет к github.com"), auto),
+        row(t("Устанавливать автоматически"), st.signature_check ? t("Новый выпуск с подписью автора ставится сам, в журнале действий остаётся запись. Выпуск без подписи всегда ждёт вашего решения") : t("В этой сборке нет ключа проверки подписи, поэтому выпуски ждут вашего решения"), inst),
         row(t("Обновить сейчас"), t("Или загрузите файл school_refs.json, скачанный вручную"), h("span", { style: { display: "flex", gap: "6px" } },
           h("button", { onclick: function () {
             api("POST", "/api/refs/check", {}).then(function (r) { ST.toast(r.newer ? t("Найден выпуск") + " " + r.latest : t("Новых выпусков нет")); A.render(); }).catch(A.err);
@@ -71,7 +79,7 @@
       var side;
       if (st.pending) {
         side = h("div", { class: "set-card upd" }, h("h3", null, ico("circle-info"), t("Доступно обновление справочника")),
-          row(t("Выпуск") + " " + st.pending.version + (st.pending.date ? " · " + fmt(st.pending.date) : ""), st.pending.notes ? st.pending.notes.slice(0, 400) : t("Свои и скрытые пункты учреждения сохранятся."), h("span")),
+          row(t("Выпуск") + " " + st.pending.version + (st.pending.date ? " · " + fmt(st.pending.date) : ""), (st.pending.signed ? "" : t("Выпуск не подписан ключом автора или подпись не прошла проверку, поэтому он не установлен автоматически. Принимайте, только если файл получен из надёжного источника.") + " ") + (st.pending.notes ? st.pending.notes.slice(0, 400) : t("Свои и скрытые пункты учреждения сохранятся.")), h("span")),
           h("div", { style: { display: "flex", gap: "8px", padding: "0 16px 14px" } },
             h("button", { class: "pri", onclick: function () {
               api("POST", "/api/refs/accept", {}).then(function (r) { ST.toast(t("Справочник обновлён до выпуска") + " " + r.version); return mergeDialog(r.merge); })

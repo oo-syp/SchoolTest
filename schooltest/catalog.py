@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
-"""SchoolTest 2.0: каталог тестов СЮП (media.oo-syp.ru/programs/tests) прямо из программы.
+"""SchoolTest 2.0: каталог тестов СЮП (media.syp.by/programs/tests) прямо из программы.
 
   GET  /api/catalog/search?q=&subject=&grade=&official=  — поиск в каталоге (через сервер SchoolTest)
   GET  /api/catalog/consent                              — условия публикации (версия и текст)
   POST /api/catalog/import {id}                          — скачать тест из каталога и добавить к своим тестам
   POST /api/tests/:tid/share {...}                       — «Поделиться в каталоге»: заявка уходит модераторам каталога
 
-Компьютеру с SchoolTest нужен выход в интернет; адрес каталога администратор может поменять (setting catalog_url).
+Компьютеру с SchoolTest нужен выход в интернет; адрес каталога берётся из справочника (список «links»), запасной — встроенный на syp.by;
+адрес, который администратор задал вручную (setting catalog_url), главнее. Сохранённый прежний адрес на media.oo-syp.ru
+считается не выбором администратора, а устаревшим значением по умолчанию: он сбрасывается.
 """
 import json
 import ssl
@@ -20,14 +22,25 @@ from .api_io import export_test, import_test_doc, read_test_file, _safe_name
 from .api_tests import get_test
 from .web import router, ApiError, db, need, is_admin
 
-DEFAULT_URL = "https://media.oo-syp.ru/programs/tests"
+DEFAULT_URL = "https://media.syp.by/programs/tests"
+OLD_HOSTS = ("media.oo-syp.ru", "www.media.oo-syp.ru")
 UA = "SchoolTest/" + APP_VERSION
 TIMEOUT = 20
 MAX_DOWNLOAD = 40 * 1024 * 1024
 
 
 def base_url():
-    u = (db().get_setting("catalog_url") or DEFAULT_URL).strip().rstrip("/")
+    u = (db().get_setting("catalog_url") or "").strip().rstrip("/")
+    if u and (urllib.parse.urlsplit(u).hostname or "").lower() in OLD_HOSTS:
+        u = ""
+        db().set_setting("catalog_url", "")
+    if not u:
+        try:
+            from .api_refs import refs
+            u = refs().link("tests_catalog", DEFAULT_URL)
+        except Exception:  # noqa — справочник не должен ломать каталог
+            u = DEFAULT_URL
+        u = (u or DEFAULT_URL).strip().rstrip("/")
     need(u.startswith("https://") or u.startswith("http://"), "Неверный адрес каталога", 400)
     return u
 

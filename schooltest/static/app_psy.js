@@ -109,7 +109,11 @@
   }
 
   function launch(m) {
-    api("GET", A.yearQ("/api/classes")).then(function (classes) {
+    // групповая методика: вопросы (критерии) должны быть известны до открытия окна, даже если список методик их не принёс
+    var need = (m.kind === "group" && !(m.criteria && m.criteria.length))
+      ? api("GET", "/api/psy/methods/" + m.id).then(function (full) { m = Object.assign({}, m, { criteria: full.criteria || [], default_criteria: full.default_criteria || [] }); })
+      : Promise.resolve();
+    need.then(function () { return api("GET", A.yearQ("/api/classes")); }).then(function (classes) {
       if (!classes.length) { ST.toast(A.N("no_classes"), true); return; }
       var cls = A.select(classes.map(function (c) { return [c.id, c.name + " (" + c.students + ")"]; }));
       var show = m.private

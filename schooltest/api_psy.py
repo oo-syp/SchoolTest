@@ -37,6 +37,10 @@ def api_psy_methods(req):
         m = dict(P.METHODS[mid])
         m["id"] = mid
         m["kind"] = P.kind(mid)
+        if mid in psy_socio.METHODS:
+            # окно «Провести» открывается прямо из списка: вопросы (критерии) нужны уже здесь, а не только в описании
+            m["criteria"] = [{"text": c[0], "sign": c[1], "note": c[2]} for c in psy_socio.PRESET]
+            m["default_criteria"] = psy_socio.DEFAULT
         if mid in psy_shtur.METHODS:
             m["forms"] = psy_shtur.D.FORMS
             m["sections"] = [{"title": s["title"], "count": s["count"], "minutes": s["minutes"]}

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""2.0: справочники СЮП (SchoolRefs) в SchoolTest — те же списки и свои пункты, что и в SchoolGrade."""
+"""2.0: справочники (SchoolRefs) в SchoolTest — те же списки и свои пункты, что и в SchoolGrade."""
 import time
 
 from . import APP_VERSION
@@ -23,13 +23,15 @@ def refs():
 
 def refs_for_me(req):
     """Подсказки для полей и новость об обновлении справочника (администратору)."""
-    out = {"subjects": [], "pending": None}
+    out = {"subjects": [], "pending": None, "notice": None, "support_url": RF.LINK_DEFAULTS["support"]}
     try:
         R_ = refs()
         out["subjects"] = R_.names("subjects")
+        out["support_url"] = R_.link("support")
         if req.user and req.user["role"] == "admin":
             R_.auto_check()
             out["pending"] = R_.pending_for_user()
+            out["notice"] = R_.notice_for_user()
     except Exception:  # noqa — справочник не должен мешать входу
         pass
     return out
@@ -172,5 +174,25 @@ def api_refs_upload(req):
 @router.route("PUT", "/api/refs/settings")
 def api_refs_settings(req):
     need_admin(req)
-    db().set_setting("refs_auto_check", bool(req.json().get("auto_check")))
+    b = req.json()
+    if "auto_check" in b:
+        db().set_setting("refs_auto_check", bool(b.get("auto_check")))
+    if "auto_install" in b:
+        on = bool(b.get("auto_install"))
+        db().set_setting("refs_auto_install", on)
+        db().audit(req.user, req.ip, "refs_auto_install_on" if on else "refs_auto_install_off")
+    return {"ok": True}
+
+
+@router.route("GET", "/api/refs/merge")
+def api_refs_merge(req):
+    """Свои пункты учреждения, совпадающие по названию с общими: программа сама их не объединяет."""
+    need_admin(req)
+    return {"merge": refs().merge_candidates()}
+
+
+@router.route("POST", "/api/refs/notice/dismiss")
+def api_refs_notice_dismiss(req):
+    need_admin(req)
+    refs().dismiss_notice()
     return {"ok": True}
